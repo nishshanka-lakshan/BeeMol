@@ -10,7 +10,10 @@ const ANGULAR_CONSTANTS = {
   s:1, p:1, d0:0.5, d1:Math.sqrt(3), d2:Math.sqrt(3)/2,
 
   f0:0.5, f1:Math.sqrt(6)/4, f2:Math.sqrt(15)/2,
-  f2m:Math.sqrt(15), f3:Math.sqrt(10)/4
+  f2m:Math.sqrt(15), f3:Math.sqrt(10)/4,
+
+  g0:1/8, g1:Math.sqrt(10)/4, g2:Math.sqrt(5)/4,
+  g3:Math.sqrt(70)/4, g4:Math.sqrt(35)/8
 
 };
 
@@ -87,7 +90,7 @@ function parseMoldenForGrid(text){
 
     if(/^\d+$/.test(p[0])){atomIndex=Number(p[0])-1;i++;continue}
 
-    const l="spdf".indexOf(p[0].toLowerCase());
+    const l=["s","p","d","f","g"].indexOf(p[0].toLowerCase());
 
     if(l<0)throw new Error(`Unsupported GTO shell: ${p[0]}`);
 
@@ -211,7 +214,7 @@ function moldenOrbitalAt(model,mo,x,y,z){
 
       c[o+3]*A.d2*(xx-yy)+c[o+4]*A.d1*dx*dy;
 
-    else angular=
+    else if(shell.l===3) angular=
 
       c[o]*A.f0*dz*(2*zz-3*xx-3*yy)+
 
@@ -220,6 +223,18 @@ function moldenOrbitalAt(model,mo,x,y,z){
       c[o+3]*A.f2*dz*(xx-yy)+c[o+4]*A.f2m*dx*dy*dz+
 
       c[o+5]*A.f3*dx*(xx-3*yy)+c[o+6]*A.f3*dy*(3*xx-yy);
+
+    else {
+      const rho2=xx+yy;
+      const g1=A.g1*dz*(4*zz-3*rho2);
+      const g2=A.g2*(6*zz-rho2);
+      angular=
+        c[o]*A.g0*(8*zz*zz-24*zz*rho2+3*rho2*rho2)+
+        g1*(c[o+1]*dx+c[o+2]*dy)+
+        g2*(c[o+3]*(xx-yy)+2*c[o+4]*dx*dy)+
+        A.g3*dz*(c[o+5]*dx*(xx-3*yy)+c[o+6]*dy*(3*xx-yy))+
+        A.g4*(c[o+7]*(xx*xx-6*xx*yy+yy*yy)+4*c[o+8]*dx*dy*(xx-yy));
+    }
 
     value+=radial*angular;
 

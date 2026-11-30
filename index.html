@@ -225,10 +225,11 @@
                 <tr><th scope="row">p</th><td>1</td><td>3</td><td>p<sub>x</sub>, p<sub>y</sub>, p<sub>z</sub></td></tr>
                 <tr><th scope="row">d</th><td>2</td><td>5</td><td>Real spherical (5D)</td></tr>
                 <tr><th scope="row">f</th><td>3</td><td>7</td><td>Real spherical (7F)</td></tr>
+                <tr><th scope="row">g</th><td>4</td><td>9</td><td>Real spherical (9G)</td></tr>
               </tbody>
             </table>
           </div>
-          <p>The d and f components follow Molden’s real spherical ordering: 0, +1, −1, +2, −2, and so on. Cartesian 6D and 10F shells, g and higher angular momenta, and combined <code>sp</code> shell records are unsupported. Combined <code>sp</code> records must be exported as separate s and p shells.</p>
+          <p>The d, f, and g components follow Molden’s real spherical ordering: 0, +1, −1, +2, −2, and so on. Cartesian 6D, 10F, and 15G shells, angular momenta above g, and combined <code>sp</code> shell records are unsupported. Combined <code>sp</code> records must be exported as separate s and p shells.</p>
           <p>For an imported Cube file, the field has already been evaluated by the program that generated it. BeeMol reads those grid values directly and does not reconstruct or evaluate the original basis functions.</p>
           <h3>Manual isovalue</h3>
           <p>Choose a positive cutoff <i>τ</i> in the orbital appearance controls. BeeMol draws the two level surfaces:</p>
@@ -1308,11 +1309,11 @@ H -0.757200  0.000000  0.586500</textarea>
 <script src="assets/js/measurements.js?v=20261028-measure1"></script>
 <script src="assets/js/three-molecule.js?v=20261102-selected-atoms"></script>
 
-<script src="assets/js/app-core.js?v=20261124-orbital-filename"></script>
+<script src="assets/js/app-core.js?v=20261130-molden-g"></script>
 
-<script src="orbital-visualization/orbital-gpu.js?v=20261028-orbitals2"></script>
-<script src="orbital-visualization/orbital-contributions.js?v=20261031-ao1"></script>
-<script src="orbital-visualization/orbital-grid.js?v=20261124-orbital-filename"></script>
+<script src="orbital-visualization/orbital-gpu.js?v=20261130-molden-g"></script>
+<script src="orbital-visualization/orbital-contributions.js?v=20261130-molden-g"></script>
+<script src="orbital-visualization/orbital-grid.js?v=20261130-molden-g"></script>
 
 <script src="assets/js/molecule-and-ui.js?v=20261124-manual-orbitals"></script>
 <script src="assets/js/builder-3d.js?v=20261112-molecule-rotation"></script>

@@ -16,7 +16,8 @@ struct Settings { dims: vec4f, origin: vec4f, step: vec4f }
 @group(0) @binding(4) var<storage, read_write> output: array<f32>;
 fn power(x: f32, n: f32) -> f32 {
  if(n < 0.5) { return 1.0; } if(n < 1.5) { return x; }
- if(n < 2.5) { return x*x; } return x*x*x;
+ if(n < 2.5) { return x*x; } if(n < 3.5) { return x*x*x; }
+ return x*x*x*x;
 }
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
@@ -53,6 +54,18 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         term(0,0,3,2*A.f0*c[o]);term(2,0,1,-3*A.f0*c[o]+A.f2*c[o+3]);term(0,2,1,-3*A.f0*c[o]-A.f2*c[o+3]);
         term(1,0,2,4*A.f1*c[o+1]);term(3,0,0,-A.f1*c[o+1]+A.f3*c[o+5]);term(1,2,0,-A.f1*c[o+1]-3*A.f3*c[o+5]);
         term(0,1,2,4*A.f1*c[o+2]);term(2,1,0,-A.f1*c[o+2]+3*A.f3*c[o+6]);term(0,3,0,-A.f1*c[o+2]-A.f3*c[o+6]);term(1,1,1,A.f2m*c[o+4]);
+      } else if(shell.l===4) {
+        const g0=A.g0*c[o], g1x=A.g1*c[o+1], g1y=A.g1*c[o+2];
+        const g2x=A.g2*c[o+3], g2y=2*A.g2*c[o+4];
+        const g3x=A.g3*c[o+5], g3y=A.g3*c[o+6];
+        const g4x=A.g4*c[o+7], g4y=4*A.g4*c[o+8];
+        term(0,0,4,8*g0);
+        term(2,0,2,-24*g0+6*g2x); term(0,2,2,-24*g0-6*g2x); term(1,1,2,6*g2y);
+        term(1,0,3,4*g1x); term(0,1,3,4*g1y);
+        term(3,0,1,-3*g1x+g3x); term(1,2,1,-3*g1x-3*g3x);
+        term(2,1,1,-3*g1y+3*g3y); term(0,3,1,-3*g1y-g3y);
+        term(4,0,0,3*g0-g2x+g4x); term(0,4,0,3*g0+g2x+g4x); term(2,2,0,6*g0-6*g4x);
+        term(3,1,0,-g2y+g4y); term(1,3,0,-g2y-g4y);
       } else throw Error('Unsupported GPU shell');
       shells.push(shell.atom.x,shell.atom.y,shell.atom.z,primitives.length/2,shell.primitives.length,start,terms.length/4-start,0);
       for(const p of shell.primitives) primitives.push(p.a,p.c);

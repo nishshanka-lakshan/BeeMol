@@ -2,7 +2,8 @@
 function orbitalContributions(model, number) {
  const mo=model?.orbitals[number-1];
  if(!mo)return null;
- const components=[['s'],['px','py','pz'],['d0','d+1','d−1','d+2','d−2'],['f0','f+1','f−1','f+2','f−2','f+3','f−3']];
+ const components=[['s'],['px','py','pz'],['d0','d+1','d−1','d+2','d−2'],['f0','f+1','f−1','f+2','f−2','f+3','f−3'],
+  ['g0','g+1','g−1','g+2','g−2','g+3','g−3','g+4','g−4']];
  const rows=[],counts=new Map();
  let total=0;
  for(const shell of model.shells){

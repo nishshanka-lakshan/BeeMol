@@ -1,7 +1,7 @@
 """Compare the actual browser evaluator with PySCF (requires pyscf and quickjs).
 
 Run: python3 orbital-visualization/test_orbital_grid.py [reference.molden]
-The generated fixture tests every s/p/d/f component and contracted primitives.
+The generated fixture tests every s/p/d/f/g component and contracted primitives.
 An optional Molden file additionally tests all its molecular orbitals.
 """
 
@@ -40,11 +40,11 @@ def compare(path):
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:
-        fixture = Path(directory) / 'normalized_spdf.molden'
+        fixture = Path(directory) / 'normalized_spdfg.molden'
         molecule = gto.M(
             atom='He 0 0 0', unit='Bohr', cart=False,
             basis={'He': [[l, [1.7, 0.3], [0.2, -0.15], [0.06, 0.8]]
-                          for l in range(4)]},
+                          for l in range(5)]},
             verbose=0,
         )
         molden.from_mo(molecule, str(fixture), np.eye(molecule.nao_nr()))
