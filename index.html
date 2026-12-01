@@ -39,7 +39,7 @@
 
       rel="stylesheet">
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261201-toolbar-layout">
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261201-visible-sidebar">
 
   <link rel="stylesheet" href="assets/css/theme.css?v=20261201-viewer-alignment">
 
@@ -80,7 +80,7 @@
           <div id="modeOrbitalsBtn" class="mode-tab">Orbitals</div>
 
           <div id="wbOpen" class="mode-tab" role="button" tabindex="0">Water box</div>
-          <button id="pdbViewerOpen" class="mode-tab" type="button" aria-controls="pdbWorkspace">PDB</button>
+          <button id="pdbViewerOpen" class="mode-tab" type="button" aria-controls="pdbWorkspace">Biomolecular</button>
           <button id="analysisOpen" class="mode-tab" type="button">Analysis</button>
 
         </div>
@@ -889,7 +889,7 @@ H -0.757200  0.000000  0.586500</textarea>
 
             <button type="button" id="wbDownload" disabled>XYZ</button>
 
-            <button type="button" id="wbDownloadPDB" disabled>PDB</button>
+            <button type="button" id="wbDownloadPDB" disabled>Biomolecular</button>
 
         </div>
 
@@ -1306,7 +1306,7 @@ H -0.757200  0.000000  0.586500</textarea>
 
 <section id="pdbWorkspace" class="hidden" aria-labelledby="pdbViewerTitle">
   <section id="pdbViewPanel" class="card" aria-label="Structure and trajectory visualization">
-    <button id="pdbViewerFullscreen" type="button" aria-label="Expand PDB view" aria-pressed="false" title="Expand PDB viewer to fill the window"><span aria-hidden="true">⛶</span></button>
+    <button id="pdbViewerFullscreen" type="button" aria-label="Expand Biomolecular view" aria-pressed="false" title="Expand Biomolecular viewer to fill the window"><span aria-hidden="true">⛶</span></button>
     <div id="pdbViewerFrame">
       <div id="pdbViewerCanvas" role="region" aria-label="Interactive protein structure"></div>
       <canvas id="gsdViewerCanvas" class="hidden" tabindex="0" aria-label="Particle trajectory. Drag or use the arrow keys to rotate. Scroll or use plus and minus to zoom."></canvas>
@@ -1318,35 +1318,115 @@ H -0.757200  0.000000  0.586500</textarea>
       </div>
     </div>
     <div class="pdb-viewer-toolbar">
-      <button id="pdbViewerFit" type="button" disabled>Fit structure</button>
+      <div class="pdb-viewer-icon-actions">
+        <button id="pdbViewerFit" type="button" aria-label="Fit structure" title="Fit structure" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+        </button>
+        <input id="pdbViewerBackground" type="color" value="#101827" aria-label="Background color" title="Background color">
+        <button id="pdbViewerDownload" type="button" aria-label="Download PNG" title="Download PNG" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg>
+        </button>
+      </div>
       <div id="gsdViewerControls" class="hidden">
+        <button id="gsdViewerPrevious" type="button" aria-label="Previous frame" title="Previous frame">‹</button>
         <button id="gsdViewerPlay" type="button">Play</button>
+        <button id="gsdViewerNext" type="button" aria-label="Next frame" title="Next frame">›</button>
+        <label>Speed
+          <select id="gsdViewerSpeed">
+            <option value="0.25">0.25×</option>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+        </label>
         <label>Frame <input id="gsdViewerFrame" type="range" min="1" step="1" value="1"></label>
         <output id="gsdViewerFrameNumber" for="gsdViewerFrame"></output>
       </div>
     </div>
   </section>
   <aside id="pdbSettingsPanel" class="card">
-    <div class="card-header"><h2 id="pdbViewerTitle">PDB</h2></div>
+    <div class="card-header"><h2 id="pdbViewerTitle">Biomolecular</h2></div>
     <div class="pdb-viewer-controls">
-      <input id="pdbViewerFile" type="file" accept=".pdb,.ent,.gsd" hidden>
-      <label>Representation
-        <select id="pdbViewerStyle" disabled>
-          <option value="cartoon">Cartoon</option>
-          <option value="stick">Sticks</option>
-          <option value="line">Lines</option>
-          <option value="sphere">Space-filling</option>
-        </select>
-      </label>
-      <label>Color by
-        <select id="pdbViewerColor" disabled>
-          <option value="structure">Secondary structure</option>
-          <option value="chain">Chain</option>
-          <option value="spectrum">Residue spectrum</option>
-          <option value="element">Element</option>
-        </select>
-      </label>
       <p id="pdbViewerStatus" role="status"></p>
+      <input id="pdbViewerFile" type="file" accept=".pdb,.ent,.gsd" hidden>
+      <details class="orbital-advanced">
+        <summary>Appearance</summary>
+        <div class="pdb-viewer-appearance-options">
+          <label>Representation
+            <select id="pdbViewerStyle" disabled>
+              <option value="cartoon">Cartoon</option>
+              <option value="stick">Sticks</option>
+              <option value="line">Lines</option>
+              <option value="sphere">Space-filling</option>
+            </select>
+          </label>
+          <label>Color by
+            <select id="pdbViewerColor" disabled>
+              <option value="structure">Secondary structure</option>
+              <option value="chain">Chain</option>
+              <option value="spectrum">Residue spectrum</option>
+              <option value="element">Element</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      <details id="pdbViewerInspectPanel" class="orbital-advanced">
+        <summary>Inspect &amp; measure</summary>
+        <div class="pdb-viewer-appearance-options">
+          <label>Click action
+            <select id="pdbViewerPickMode" disabled>
+              <option value="residue">Inspect residue</option>
+              <option value="distance">Measure distance</option>
+            </select>
+          </label>
+          <p id="pdbViewerPickResult" role="status">Upload a PDB structure to inspect or measure it.</p>
+          <label>Selected residue style
+            <select id="pdbViewerResidueStyle" disabled>
+              <option value="">Default</option>
+              <option value="stick">Sticks</option>
+              <option value="line">Lines</option>
+              <option value="sphere">Space-filling</option>
+            </select>
+          </label>
+          <button id="pdbViewerClearPick" type="button" disabled>Clear selection</button>
+        </div>
+      </details>
+      <details class="orbital-advanced">
+        <summary>Molecular surface</summary>
+        <div class="pdb-viewer-appearance-options">
+          <label class="pdb-cleanup-toggle"><input id="pdbViewerShowSurface" type="checkbox" disabled> Show surface</label>
+          <label>Opacity <input id="pdbViewerSurfaceOpacity" type="range" min="0.1" max="1" step="0.05" value="0.35" disabled></label>
+          <p id="pdbViewerSurfaceStatus" role="status">Upload a PDB structure to display its surface.</p>
+        </div>
+      </details>
+      <details class="orbital-advanced">
+        <summary>Structure cleanup</summary>
+        <div class="pdb-viewer-appearance-options">
+          <p id="pdbViewerNoComponents">Upload a PDB structure to use cleanup.</p>
+          <fieldset id="pdbViewerComponents" hidden>
+            <legend>Select unwanted components</legend>
+            <label class="pdb-cleanup-toggle">
+              <input id="pdbViewerSelectAllComponents" type="checkbox" disabled>
+              Select all
+            </label>
+            <div id="pdbViewerComponentList"></div>
+          </fieldset>
+          <div class="pdb-cleanup-actions">
+            <button id="pdbViewerDeleteComponents" type="button" aria-label="Delete selected" title="Delete selected" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>
+            </button>
+            <button id="pdbViewerRemoveSolvent" type="button" aria-label="Remove solvent" title="Remove solvent" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2 3-6 7-6 11a6 6 0 0 0 12 0c0-4-4-8-6-11Zm-3 11h6"/></svg>
+            </button>
+            <button id="pdbViewerRestoreComponents" type="button" aria-label="Restore deleted" title="Restore deleted" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1 1 8M5 5v5h5"/></svg>
+            </button>
+            <button id="pdbViewerDownloadStructure" type="button" aria-label="Download modified PDB" title="Download modified PDB" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg>
+            </button>
+          </div>
+        </div>
+      </details>
       <p id="pdbViewerLegend" hidden>
         <span class="pdb-helix">Alpha helix</span>
         <span class="pdb-sheet">Beta sheet</span>
@@ -1357,7 +1437,7 @@ H -0.757200  0.000000  0.586500</textarea>
 </section>
 
 <script src="assets/js/gsd-trajectory.js?v=20261201-3d" defer></script>
-<script src="assets/js/pdb-viewer.js?v=20261201-upload-fix" defer></script>
+<script src="assets/js/pdb-viewer.js?v=20261201-visible-sidebar" defer></script>
 <script src="assets/js/atom-colors.js?v=20261030-ghost2"></script>
 <script src="assets/js/color-preferences.js?v=20261029-colors2"></script>
 <script src="assets/js/bonding.js?v=20261028-bonds3"></script>

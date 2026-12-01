@@ -10,12 +10,35 @@
   const status = document.getElementById('pdbViewerStatus');
   const legend = document.getElementById('pdbViewerLegend');
   const fit = document.getElementById('pdbViewerFit');
+  const background = document.getElementById('pdbViewerBackground');
+  const download = document.getElementById('pdbViewerDownload');
   const fullscreen = document.getElementById('pdbViewerFullscreen');
   const trajectoryCanvas = document.getElementById('gsdViewerCanvas');
   const trajectoryControls = document.getElementById('gsdViewerControls');
   const frameSlider = document.getElementById('gsdViewerFrame');
   const frameNumber = document.getElementById('gsdViewerFrameNumber');
   const play = document.getElementById('gsdViewerPlay');
+  const previousFrame = document.getElementById('gsdViewerPrevious');
+  const nextFrame = document.getElementById('gsdViewerNext');
+  const playbackSpeed = document.getElementById('gsdViewerSpeed');
+  const inspectPanel = document.getElementById('pdbViewerInspectPanel');
+  const pickMode = document.getElementById('pdbViewerPickMode');
+  const pickResult = document.getElementById('pdbViewerPickResult');
+  const residueStyle = document.getElementById('pdbViewerResidueStyle');
+  const clearPick = document.getElementById('pdbViewerClearPick');
+  const showSurface = document.getElementById('pdbViewerShowSurface');
+  const surfaceOpacity = document.getElementById('pdbViewerSurfaceOpacity');
+  const surfaceStatus = document.getElementById('pdbViewerSurfaceStatus');
+  const noComponents = document.getElementById('pdbViewerNoComponents');
+  const componentFieldset = document.getElementById('pdbViewerComponents');
+  const deleteComponents = document.getElementById('pdbViewerDeleteComponents');
+  const removeSolvent = document.getElementById('pdbViewerRemoveSolvent');
+  const restoreComponents = document.getElementById('pdbViewerRestoreComponents');
+  const downloadStructure = document.getElementById('pdbViewerDownloadStructure');
+  const componentList = document.getElementById('pdbViewerComponentList');
+  const selectAllComponents = document.getElementById('pdbViewerSelectAllComponents');
+  const waterNames = new Set(['HOH', 'WAT', 'DOD']);
+  const solventNames = new Set([...waterNames, 'DMS', 'EDO', 'GOL', 'PEG', 'PG4', 'MPD']);
   const chains = ['#53a9dc', '#df6071', '#e3ac45', '#5cb897', '#ad86da', '#d9804a'];
   const structureColors = { h: '#df6071', s: '#e3ac45', c: '#53a9dc' };
   let library;
@@ -28,6 +51,125 @@
   let zoom = 1;
   let drag;
   let loadId = 0;
+  let loadedFilename;
+  const components = new Map();
+  const deletedComponents = new Set();
+  const solventComponents = new Set();
+  let originalPdb;
+  const residueStyles = new Map();
+  let selectedAtom;
+  let distanceAtoms = [];
+  let surfaceTask;
+  const chainId = atom => atom.chain?.trim() ?? '';
+  const chainName = atom => chainId(atom) || '(unassigned)';
+  const isVisibleAtom = atom => !isDeletedAtom(atom);
+
+  const componentKey = atom => JSON.stringify([
+    atom.chain?.trim() ?? '', Number(atom.resi), atom.icode?.trim() ?? '', atom.resn?.trim() ?? ''
+  ]);
+
+  function collectComponents(atoms) {
+    components.clear();
+    deletedComponents.clear();
+    solventComponents.clear();
+    const residues = new Map();
+    for (const atom of atoms) {
+      const key = componentKey(atom);
+      if (!residues.has(key)) residues.set(key, { atom, names: new Set(), hetero: true });
+      const residue = residues.get(key);
+      residue.names.add(atom.atom);
+      residue.hetero &&= Boolean(atom.hetflag);
+    }
+    for (const [key, residue] of residues) {
+      if (!residue.hetero || ['N', 'CA', 'C'].every(name => residue.names.has(name))) continue;
+      const { chain, resi, icode, resn } = residue.atom;
+      if (solventNames.has(resn)) solventComponents.add(key);
+      const position = `${resi ?? ''}${icode?.trim() ?? ''}`;
+      components.set(key, {
+        label: [resn, chain?.trim() ? `chain ${chain.trim()}` : '', position].filter(Boolean).join(' · '),
+        water: waterNames.has(resn)
+      });
+    }
+    renderComponentList();
+  }
+
+  function renderComponentList() {
+    componentList.replaceChildren();
+    for (const [key, component] of components) {
+      if (deletedComponents.has(key)) continue;
+      const label = document.createElement('label');
+      label.className = 'pdb-cleanup-toggle';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = key;
+      label.append(checkbox, component.label);
+      componentList.append(label);
+    }
+    syncCleanupControls();
+  }
+
+  function syncCleanupControls() {
+    const canEdit = Boolean(model && !trajectory);
+    componentFieldset.hidden = !canEdit || components.size === 0;
+    noComponents.hidden = !componentFieldset.hidden;
+    noComponents.textContent = canEdit
+      ? 'No removable components in this structure.'
+      : 'Upload a PDB structure to use cleanup.';
+    const total = componentList.querySelectorAll('input').length;
+    const selected = componentList.querySelectorAll('input:checked').length;
+    selectAllComponents.disabled = !canEdit || total === 0;
+    selectAllComponents.checked = total > 0 && selected === total;
+    selectAllComponents.indeterminate = selected > 0 && selected < total;
+    deleteComponents.disabled = !canEdit || selected === 0;
+    removeSolvent.disabled = !canEdit || ![...solventComponents].some(key => !deletedComponents.has(key));
+    restoreComponents.disabled = downloadStructure.disabled = !canEdit || deletedComponents.size === 0;
+  }
+
+  function isDeletedAtom(atom) {
+    return deletedComponents.has(componentKey(atom));
+  }
+
+  function exportPdb() {
+    const lines = originalPdb.split(/\r\n|\n|\r/);
+    const record = line => line.slice(0, 6).trim();
+    const residueAt = (line, offset, chainOffset = offset + 4) => componentKey({
+      resn: line.slice(offset, offset + 3),
+      chain: line.slice(chainOffset, chainOffset + 1),
+      resi: line.slice(chainOffset + 1, chainOffset + 5),
+      icode: line.slice(chainOffset + 5, chainOffset + 6)
+    });
+    const keptSerials = new Set();
+    const removedSerials = new Set();
+    const kept = lines.filter(line => {
+      switch (record(line)) {
+        case 'ATOM':
+        case 'HETATM': {
+          const removed = record(line) === 'HETATM' && deletedComponents.has(residueAt(line, 17));
+          (removed ? removedSerials : keptSerials).add(line.slice(6, 11));
+          return !removed;
+        }
+        case 'ANISOU':
+        case 'SIGATM':
+        case 'SIGUIJ':
+          return !deletedComponents.has(residueAt(line, 17));
+        case 'HET':
+          return !deletedComponents.has(residueAt(line, 7, 12));
+        case 'LINK':
+          return !deletedComponents.has(residueAt(line, 17)) && !deletedComponents.has(residueAt(line, 47));
+        case 'MASTER':
+          return false;
+        default:
+          return true;
+      }
+    });
+    const removedSerial = serial => removedSerials.has(serial) && !keptSerials.has(serial);
+    return kept.flatMap(line => {
+      if (record(line) !== 'CONECT') return [line];
+      if (removedSerial(line.slice(6, 11))) return [];
+      const neighbors = line.slice(11).match(/.{1,5}/g)?.filter(serial => serial.trim() && !removedSerial(serial)) ?? [];
+      return neighbors.length ? [line.slice(0, 11) + neighbors.join('')] : [];
+    }).join('\n');
+  }
 
   function loadLibrary() {
     if (window.$3Dmol?.createViewer) return Promise.resolve(window.$3Dmol);
@@ -78,17 +220,165 @@
     if (representation.value === 'cartoon') {
       style.arrows = true;
       model.setStyle({}, { cartoon: style });
-      // Cartoon geometry represents the polymer. Keep non-water hetero atoms visible.
-      model.setStyle({
-        hetflag: true,
-        predicate: atom => !['HOH', 'WAT', 'DOD'].includes(atom.resn)
-      }, { stick: {} }, true);
+      model.setStyle({ hetflag: true, predicate: atom => components.get(componentKey(atom))?.water === false },
+        { stick: {} }, true);
+      model.setStyle({ hetflag: true, predicate: atom => components.get(componentKey(atom))?.water === true },
+        { sphere: { scale: 0.25 } }, true);
     } else {
       model.setStyle({}, { [representation.value]: style });
     }
+    const groups = new Map();
+    for (const [key, name] of residueStyles) {
+      if (!groups.has(name)) groups.set(name, new Set());
+      groups.get(name).add(key);
+    }
+    for (const [name, keys] of groups) {
+      model.setStyle({ predicate: atom => keys.has(componentKey(atom)) }, { [name]: {} }, true);
+    }
+    if (pickMode.value === 'distance' && representation.value === 'cartoon') {
+      model.setStyle({ hetflag: false }, { stick: { radius: 0.12 } }, true);
+    }
+    if (selectedAtom && isVisibleAtom(selectedAtom)) {
+      const key = componentKey(selectedAtom);
+      if (!residueStyles.has(key)) {
+        model.setStyle({ predicate: atom => componentKey(atom) === key },
+          { stick: { color: '#e3ac45', radius: 0.19 }, sphere: { color: '#e3ac45', scale: 0.22 } }, true);
+      }
+    }
+    model.setStyle({ predicate: atom => !isVisibleAtom(atom) }, {});
+    renderPickMarkers();
     legend.hidden = coloring.value !== 'structure';
     viewer.render();
   }
+
+  function atomName(atom) {
+    return `${atom.resn} ${atom.resi}${atom.icode?.trim() ?? ''} · Chain ${chainName(atom)} · ${atom.atom}`;
+  }
+
+  function pickedAtom(atom) {
+    if (!isVisibleAtom(atom)) return;
+    if (pickMode.value === 'distance') {
+      if (distanceAtoms.length === 2) distanceAtoms = [];
+      if (distanceAtoms[0] !== atom) distanceAtoms.push(atom);
+    } else {
+      selectedAtom = atom;
+      const key = componentKey(atom);
+      const checkbox = Array.from(componentList.querySelectorAll('input')).find(input => input.value === key);
+      if (checkbox) {
+        checkbox.checked = true;
+        componentList.closest('details').open = true;
+        syncCleanupControls();
+      }
+    }
+    inspectPanel.open = true;
+    applyStyle();
+  }
+
+  function renderPickMarkers() {
+    viewer.removeAllLabels();
+    viewer.removeAllShapes();
+    if (selectedAtom && !isVisibleAtom(selectedAtom)) selectedAtom = undefined;
+    distanceAtoms = distanceAtoms.filter(isVisibleAtom);
+    residueStyle.disabled = !selectedAtom;
+    residueStyle.value = selectedAtom ? residueStyles.get(componentKey(selectedAtom)) ?? '' : '';
+    clearPick.disabled = !selectedAtom && distanceAtoms.length === 0;
+    if (pickMode.value === 'distance') {
+      const [start, end] = distanceAtoms;
+      for (const atom of distanceAtoms) {
+        viewer.addSphere({ center: atom, radius: 0.32, color: '#e3ac45' });
+      }
+      if (end) {
+        const distance = Math.hypot(start.x - end.x, start.y - end.y, start.z - end.z);
+        viewer.addCylinder({ start, end, radius: 0.07, color: '#e3ac45' });
+        viewer.addLabel(`${distance.toFixed(2)} Å`, { position: {
+          x: (start.x + end.x) / 2, y: (start.y + end.y) / 2, z: (start.z + end.z) / 2
+        }, inFront: true, fontSize: 13 });
+        pickResult.textContent = `${distance.toFixed(2)} Å · ${atomName(start)} ↔ ${atomName(end)}`;
+      } else {
+        pickResult.textContent = start ? `First atom: ${atomName(start)}. Click a second atom.` : 'Click two atoms to measure the distance.';
+      }
+    } else {
+      pickResult.textContent = selectedAtom ? atomName(selectedAtom) : 'Click a residue to inspect it.';
+      if (selectedAtom) {
+        viewer.addLabel(`${selectedAtom.resn} ${selectedAtom.resi}${selectedAtom.icode?.trim() ?? ''}`,
+          { position: selectedAtom, inFront: true, fontSize: 13 });
+      }
+    }
+  }
+
+  function clearSelection() {
+    selectedAtom = undefined;
+    distanceAtoms = [];
+  }
+
+  function refreshVisibility() {
+    fit.disabled = model.selectedAtoms({ predicate: isVisibleAtom }).length === 0;
+    applyStyle();
+    refreshSurface();
+  }
+
+  function clearSurface() {
+    if (surfaceTask) {
+      viewer.removeSurface(surfaceTask.surfid);
+      surfaceTask = undefined;
+    }
+    surfaceStatus.textContent = '';
+  }
+
+  const surfaceStyle = () => ({ color: '#91b5d4', opacity: Number(surfaceOpacity.value) });
+
+  function refreshSurface() {
+    clearSurface();
+    surfaceOpacity.disabled = !showSurface.checked;
+    if (!showSurface.checked || trajectory) {
+      viewer.render();
+      return;
+    }
+    const selection = { predicate: atom => isVisibleAtom(atom) && !components.has(componentKey(atom)) };
+    if (!model.selectedAtoms(selection).length) {
+      surfaceStatus.textContent = 'No visible polymer atoms for the surface.';
+      viewer.render();
+      return;
+    }
+    surfaceStatus.textContent = 'Building surface…';
+    try {
+      const task = viewer.addSurface(window.$3Dmol.SurfaceType.SES, surfaceStyle(), selection);
+      surfaceTask = task;
+      task.then(() => {
+        if (surfaceTask !== task) return;
+        surfaceStatus.textContent = '';
+        viewer.render();
+      }).catch(() => {
+        if (surfaceTask !== task) return;
+        clearSurface();
+        surfaceStatus.textContent = 'Could not build the molecular surface.';
+      });
+    } catch {
+      surfaceStatus.textContent = 'Could not build the molecular surface.';
+    }
+  }
+
+  pickMode.addEventListener('change', () => {
+    clearSelection();
+    applyStyle();
+  });
+  clearPick.addEventListener('click', () => {
+    clearSelection();
+    applyStyle();
+  });
+  residueStyle.addEventListener('change', () => {
+    if (!selectedAtom) return;
+    const key = componentKey(selectedAtom);
+    if (residueStyle.value) residueStyles.set(key, residueStyle.value);
+    else residueStyles.delete(key);
+    applyStyle();
+  });
+  showSurface.addEventListener('change', refreshSurface);
+  surfaceOpacity.addEventListener('input', () => {
+    if (!surfaceTask) return;
+    viewer.setSurfaceMaterialStyle(surfaceTask.surfid, surfaceStyle());
+    viewer.render();
+  });
 
   function setFullscreen(expanded) {
     workspace.classList.toggle('pdb-viewer-fullscreen', expanded);
@@ -142,6 +432,8 @@
 
   function drawTrajectory() {
     const index = Number(frameSlider.value) - 1;
+    previousFrame.disabled = index === 0;
+    nextFrame.disabled = index === trajectory.length - 1;
     const snapshot = trajectory[index];
     frameNumber.value = `${index + 1} / ${trajectory.length}`;
     const width = trajectoryCanvas.clientWidth;
@@ -174,7 +466,7 @@
       };
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.fillStyle = '#101827';
+    ctx.fillStyle = background.value;
     ctx.fillRect(0, 0, width, height);
     ctx.strokeStyle = '#657792';
     ctx.lineWidth = 1;
@@ -278,12 +570,26 @@
     drawTrajectory();
   }
 
-  frameSlider.addEventListener('input', drawTrajectory);
+  function stepFrame(direction) {
+    pauseTrajectory();
+    frameSlider.value = Math.max(1, Math.min(trajectory.length, Number(frameSlider.value) + direction));
+    drawTrajectory();
+  }
+
+  frameSlider.addEventListener('input', () => stepFrame(0));
+  previousFrame.addEventListener('click', () => stepFrame(-1));
+  nextFrame.addEventListener('click', () => stepFrame(1));
+  playbackSpeed.addEventListener('change', () => {
+    if (playback === undefined) return;
+    pauseTrajectory();
+    playTrajectory();
+  });
   play.addEventListener('click', () => {
-    if (playback !== undefined) {
-      pauseTrajectory();
-      return;
-    }
+    if (playback === undefined) playTrajectory();
+    else pauseTrajectory();
+  });
+
+  function playTrajectory() {
     play.textContent = 'Pause';
     playback = setInterval(() => {
       if (workspace.classList.contains('hidden')) {
@@ -292,16 +598,26 @@
       }
       frameSlider.value = Number(frameSlider.value) % trajectory.length + 1;
       drawTrajectory();
-    }, 50);
-  });
+    }, 50 / Number(playbackSpeed.value));
+  }
 
   function setTrajectory(snapshots) {
     pauseTrajectory();
     trajectory = snapshots;
+    pickMode.disabled = showSurface.disabled = Boolean(snapshots);
+    if (snapshots) {
+      clearSurface();
+      showSurface.checked = false;
+      surfaceOpacity.disabled = residueStyle.disabled = clearPick.disabled = true;
+      pickResult.textContent = 'Upload a PDB structure to inspect or measure it.';
+      surfaceStatus.textContent = 'Upload a PDB structure to display its surface.';
+    }
+    syncCleanupControls();
     canvas.classList.toggle('hidden', Boolean(snapshots));
     trajectoryCanvas.classList.toggle('hidden', !snapshots);
     trajectoryControls.classList.toggle('hidden', !snapshots);
-    fit.textContent = snapshots ? 'Reset view' : 'Fit structure';
+    fit.title = snapshots ? 'Reset view' : 'Fit structure';
+    fit.setAttribute('aria-label', fit.title);
     if (!snapshots) return;
     representation.disabled = coloring.disabled = true;
     fit.disabled = false;
@@ -348,6 +664,8 @@
           (play.disabled ? fullscreen : play).focus();
         }
         frame.classList.add('pdb-loaded');
+        loadedFilename = file.name;
+        download.disabled = false;
         status.textContent = `${file.name} · ${snapshots.length.toLocaleString()} frames · ${snapshots[0].count.toLocaleString()} particles in the first frame`;
         return;
       }
@@ -359,7 +677,7 @@
       if (!viewer) {
         canvas.classList.remove('hidden');
         try {
-          viewer = mol.createViewer(canvas, { backgroundColor: '#101827' });
+          viewer = mol.createViewer(canvas, { backgroundColor: background.value });
         } catch {
           throw new Error('The browser could not start the WebGL renderer.');
         } finally {
@@ -371,19 +689,31 @@
       if (!atoms.length || atoms.some(atom => ![atom.x, atom.y, atom.z].every(Number.isFinite))) {
         throw new Error('The file does not contain valid PDB coordinates.');
       }
+      clearSurface();
+      showSurface.checked = false;
+      surfaceOpacity.disabled = true;
+      residueStyles.clear();
+      clearSelection();
+      pickMode.value = 'residue';
       if (model) viewer.removeModel(model);
       model = candidate;
+      originalPdb = data;
+      collectComponents(atoms);
+      model.setClickable({}, true, pickedAtom);
       setTrajectory(undefined);
+      viewer.setBackgroundColor(background.value);
       viewer.resize();
       if (representation.value === 'cartoon' && !atoms.some(atom => atom.atom === 'CA' && atom.elem === 'C')) {
         representation.value = 'stick';
       }
       representation.disabled = coloring.disabled = fit.disabled = false;
       applyStyle();
-      viewer.zoomTo();
+      viewer.zoomTo({ predicate: isVisibleAtom });
       viewer.render();
       if (document.activeElement === browse) fit.focus();
       frame.classList.add('pdb-loaded');
+      loadedFilename = file.name;
+      download.disabled = false;
       status.textContent = `${file.name} · ${atoms.length.toLocaleString()} atoms`;
     } catch (error) {
       if (currentLoad !== loadId) return;
@@ -394,12 +724,82 @@
 
   representation.addEventListener('change', applyStyle);
   coloring.addEventListener('change', applyStyle);
+  componentList.addEventListener('change', syncCleanupControls);
+  selectAllComponents.addEventListener('change', () => {
+    for (const checkbox of componentList.querySelectorAll('input')) {
+      checkbox.checked = selectAllComponents.checked;
+    }
+    syncCleanupControls();
+  });
+  deleteComponents.addEventListener('click', () => {
+    deleteComponentKeys(Array.from(componentList.querySelectorAll('input:checked'), checkbox => checkbox.value));
+  });
+  removeSolvent.addEventListener('click', () => deleteComponentKeys(solventComponents));
+
+  function deleteComponentKeys(keys) {
+    for (const key of keys) deletedComponents.add(key);
+    renderComponentList();
+    restoreComponents.focus();
+    refreshVisibility();
+    updateDeletionStatus();
+  }
+  restoreComponents.addEventListener('click', () => {
+    deletedComponents.clear();
+    renderComponentList();
+    componentList.querySelector('input')?.focus();
+    refreshVisibility();
+    updateDeletionStatus();
+  });
+
+  function updateDeletionStatus() {
+    const visible = model.selectedAtoms({ predicate: atom => !isDeletedAtom(atom) }).length;
+    status.textContent = `${loadedFilename} · ${visible.toLocaleString()} atoms · ${deletedComponents.size.toLocaleString()} components deleted`;
+  }
+
+  downloadStructure.addEventListener('click', () => {
+    try {
+      const blob = new Blob([exportPdb()], { type: 'chemical/x-pdb' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${loadedFilename.replace(/\.(pdb|ent)$/i, '')}-modified.pdb`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      status.textContent = 'Could not download the modified PDB.';
+    }
+  });
+  download.addEventListener('click', () => {
+    try {
+      const basename = loadedFilename.replace(/\.(pdb|ent|gsd)$/i, '');
+      const suffix = trajectory ? `-frame-${frameSlider.value}` : '';
+      // Capture a WebGL frame immediately after rendering so its pixels are available.
+      if (!trajectory) viewer.render();
+      const url = trajectory ? trajectoryCanvas.toDataURL('image/png') : viewer.pngURI();
+      if (!url.startsWith('data:image/png;base64,')) throw new Error('PNG capture failed.');
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${basename}${suffix}.png`;
+      link.click();
+    } catch {
+      status.textContent = 'Could not download the figure as PNG.';
+    }
+  });
+  background.addEventListener('input', () => {
+    frame.style.backgroundColor = background.value;
+    if (trajectory) {
+      drawTrajectory();
+    } else if (viewer) {
+      viewer.setBackgroundColor(background.value);
+      viewer.render();
+    }
+  });
   fit.addEventListener('click', () => {
     if (trajectory) {
       resetTrajectoryView();
       return;
     }
-    viewer.zoomTo();
+    viewer.zoomTo({ predicate: isVisibleAtom });
     viewer.render();
   });
 })();

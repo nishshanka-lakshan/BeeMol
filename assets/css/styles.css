@@ -1447,9 +1447,16 @@ label + :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]
 #pdbViewPanel, #pdbSettingsPanel { min-width:0; }
 #pdbViewPanel { position:relative;display:flex;flex-direction:column;gap:10px;padding:12px; }
 #pdbViewerFullscreen { top:22px;left:22px; }
-.pdb-viewer-toolbar { display:flex;gap:8px;flex-wrap:wrap; }
+.pdb-viewer-toolbar { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+.pdb-viewer-icon-actions { display:flex;gap:6px; }
+#pdbViewerBackground { width:32px;height:32px;margin:0;padding:2px;cursor:pointer; }
 .pdb-viewer-controls { display:grid;gap:12px;padding:16px; }
+.pdb-viewer-controls > .orbital-advanced { margin-top:7px; }
 .pdb-viewer-controls label { display:grid;gap:4px;min-width:0; }
+.pdb-viewer-appearance-options { display:grid;gap:12px; }
+.pdb-viewer-controls .pdb-cleanup-toggle { display:flex;align-items:center;gap:8px; }
+#pdbViewerComponents { min-width:0;margin:0;border:1px solid var(--border);border-radius:8px; }
+#pdbViewerComponentList { display:grid;gap:6px;max-height:220px;overflow:auto; }
 #pdbWorkspace.pdb-viewer-fullscreen:not(.hidden) {
   position:fixed;
   inset:0;
@@ -1466,6 +1473,8 @@ label + :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]
 }
 #pdbViewerStatus,
 #pdbViewerLegend { margin:10px 0;color:var(--muted); }
+#pdbViewerStatus { margin:0;overflow-wrap:anywhere; }
+#pdbViewerStatus:empty { position:absolute; }
 #pdbViewerLegend span { white-space:nowrap;margin-right:12px; }
 #pdbViewerLegend span::before {
   content:"";
@@ -1518,12 +1527,40 @@ label + :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]
 #gsdViewerCanvas:active { cursor:grabbing; }
 #gsdViewerCanvas:focus-visible { outline:2px solid var(--accent);outline-offset:-2px; }
 #gsdViewerControls:not(.hidden) { display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap; }
-.pdb-viewer-toolbar:has(#gsdViewerControls:not(.hidden)) :is(#pdbViewerFit,#gsdViewerPlay) {
+#gsdViewerPlay {
   width:112px;
-  height:40px;
+  height:32px;
   flex:none;
   justify-content:center;
 }
 #gsdViewerControls label { display:flex;align-items:center;gap:8px;flex:1; }
 #gsdViewerFrame { min-width:0;flex:1; }
 #gsdViewerFrameNumber { min-width:7ch; }
+.pdb-cleanup-actions {
+  display:grid;
+  grid-template-columns:repeat(4,32px);
+  gap:6px;
+}
+.pdb-cleanup-actions > button,
+.pdb-viewer-icon-actions > button {
+  display:grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  padding:0;
+}
+:is(.pdb-cleanup-actions,.pdb-viewer-icon-actions) svg {
+  width:17px;
+  height:17px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.75;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+
+#pdbViewerPickResult,#pdbViewerSurfaceStatus { margin:0;overflow-wrap:anywhere; }
+#pdbViewerSurfaceStatus:empty { display:none; }
+#gsdViewerControls > label:has(#gsdViewerSpeed) { flex:none; }
+#gsdViewerControls > label:has(#gsdViewerFrame) { flex:1 1 150px; }
+#gsdViewerPrevious,#gsdViewerNext { width:32px;height:32px;padding:0;justify-content:center;font-size:19px; }
