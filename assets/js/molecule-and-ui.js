@@ -1023,6 +1023,8 @@ document.addEventListener('keydown',event=>{
 
 function arrangeOrbitalWorkspace(isMolecule){
 
+  document.getElementById("pdbWorkspace").classList.add("hidden");
+
   document.getElementById("orbitalWorkspace").classList.toggle("hidden",isMolecule);
 
   document.querySelector("main.container").classList.toggle("hidden",!isMolecule);

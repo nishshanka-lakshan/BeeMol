@@ -39,9 +39,9 @@
 
       rel="stylesheet">
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261125-guide-footer-nowrap">
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261201-toolbar-layout">
 
-  <link rel="stylesheet" href="assets/css/theme.css?v=20261028-bee1">
+  <link rel="stylesheet" href="assets/css/theme.css?v=20261201-viewer-alignment">
 
 </head>
 
@@ -80,6 +80,7 @@
           <div id="modeOrbitalsBtn" class="mode-tab">Orbitals</div>
 
           <div id="wbOpen" class="mode-tab" role="button" tabindex="0">Water box</div>
+          <button id="pdbViewerOpen" class="mode-tab" type="button" aria-controls="pdbWorkspace">PDB</button>
           <button id="analysisOpen" class="mode-tab" type="button">Analysis</button>
 
         </div>
@@ -386,7 +387,7 @@
 
           <div id="viewerFileDrop" class="viewer-file-drop">
             <button id="viewerFileBrowse" type="button" aria-label="Open Molden, Cube, XYZ, INP, or TXT files">
-              <span>Drag &amp; drop a Molden / Cube / XYZ file</span>
+              <span>Drag &amp; drop a Molden , Cube , XYZ file</span>
               <small>or click to browse</small>
             </button>
             <span id="viewerFileStatus" role="status" aria-live="polite"></span>
@@ -1303,6 +1304,60 @@ H -0.757200  0.000000  0.586500</textarea>
 
   </main>
 
+<section id="pdbWorkspace" class="hidden" aria-labelledby="pdbViewerTitle">
+  <section id="pdbViewPanel" class="card" aria-label="Structure and trajectory visualization">
+    <button id="pdbViewerFullscreen" type="button" aria-label="Expand PDB view" aria-pressed="false" title="Expand PDB viewer to fill the window"><span aria-hidden="true">⛶</span></button>
+    <div id="pdbViewerFrame">
+      <div id="pdbViewerCanvas" role="region" aria-label="Interactive protein structure"></div>
+      <canvas id="gsdViewerCanvas" class="hidden" tabindex="0" aria-label="Particle trajectory. Drag or use the arrow keys to rotate. Scroll or use plus and minus to zoom."></canvas>
+      <div class="viewer-file-drop">
+        <button id="pdbViewerBrowse" type="button" aria-label="Choose a PDB or GSD file">
+          <span>Drag &amp; drop a PDB or GSD file</span>
+          <small>or click to browse</small>
+        </button>
+      </div>
+    </div>
+    <div class="pdb-viewer-toolbar">
+      <button id="pdbViewerFit" type="button" disabled>Fit structure</button>
+      <div id="gsdViewerControls" class="hidden">
+        <button id="gsdViewerPlay" type="button">Play</button>
+        <label>Frame <input id="gsdViewerFrame" type="range" min="1" step="1" value="1"></label>
+        <output id="gsdViewerFrameNumber" for="gsdViewerFrame"></output>
+      </div>
+    </div>
+  </section>
+  <aside id="pdbSettingsPanel" class="card">
+    <div class="card-header"><h2 id="pdbViewerTitle">PDB</h2></div>
+    <div class="pdb-viewer-controls">
+      <input id="pdbViewerFile" type="file" accept=".pdb,.ent,.gsd" hidden>
+      <label>Representation
+        <select id="pdbViewerStyle" disabled>
+          <option value="cartoon">Cartoon</option>
+          <option value="stick">Sticks</option>
+          <option value="line">Lines</option>
+          <option value="sphere">Space-filling</option>
+        </select>
+      </label>
+      <label>Color by
+        <select id="pdbViewerColor" disabled>
+          <option value="structure">Secondary structure</option>
+          <option value="chain">Chain</option>
+          <option value="spectrum">Residue spectrum</option>
+          <option value="element">Element</option>
+        </select>
+      </label>
+      <p id="pdbViewerStatus" role="status"></p>
+      <p id="pdbViewerLegend" hidden>
+        <span class="pdb-helix">Alpha helix</span>
+        <span class="pdb-sheet">Beta sheet</span>
+        <span class="pdb-loop">Loop</span>
+      </p>
+    </div>
+  </aside>
+</section>
+
+<script src="assets/js/gsd-trajectory.js?v=20261201-3d" defer></script>
+<script src="assets/js/pdb-viewer.js?v=20261201-upload-fix" defer></script>
 <script src="assets/js/atom-colors.js?v=20261030-ghost2"></script>
 <script src="assets/js/color-preferences.js?v=20261029-colors2"></script>
 <script src="assets/js/bonding.js?v=20261028-bonds3"></script>
@@ -1315,7 +1370,7 @@ H -0.757200  0.000000  0.586500</textarea>
 <script src="orbital-visualization/orbital-contributions.js?v=20261130-molden-g"></script>
 <script src="orbital-visualization/orbital-grid.js?v=20261130-molden-g"></script>
 
-<script src="assets/js/molecule-and-ui.js?v=20261124-manual-orbitals"></script>
+<script src="assets/js/molecule-and-ui.js?v=20261201-pdb-workspace"></script>
 <script src="assets/js/builder-3d.js?v=20261112-molecule-rotation"></script>
 <script src="assets/js/browser-uff.js?v=20261111-fast2"></script>
 <script src="assets/js/molecule-builder.js?v=20261111-fast10"></script>
