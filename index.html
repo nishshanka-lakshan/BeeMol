@@ -39,7 +39,7 @@
 
       rel="stylesheet">
 
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261201-visible-sidebar">
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261202-fixed-symmetry-tolerance">
 
   <link rel="stylesheet" href="assets/css/theme.css?v=20261201-viewer-alignment">
 
@@ -47,7 +47,7 @@
 
 <script src="assets/js/beemol-config.js?v=20261021-render1"></script>
 <script src="assets/js/beemol-ai.js?v=20261111-chat-nav"></script>
-<script src="assets/js/manual.js?v=20261124" defer></script>
+<script src="assets/js/manual.js?v=20261202-symmetry-button" defer></script>
 <script src="assets/js/about.js?v=20261124-manual-content" defer></script>
 
 <body>
@@ -433,7 +433,14 @@
 
           </label>
 
-          <button type="button" id="applyOrbitalZoom">Apply zoom</button>
+          <div class="viewer-zoom-actions">
+            <button type="button" id="applyOrbitalZoom">Apply zoom</button>
+            <button type="button" id="symmetrizeViewer" class="orbital-icon-button" aria-label="Symmetrize molecule" title="Symmetrize molecule">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v3m0 4v4m0 4v3M8 5l-5 7 5 7Zm8 0 5 7-5 7Z"/>
+              </svg>
+            </button>
+          </div>
 
               <label for="orbitalBgColorPicker" style="display:flex;align-items:center;gap:8px;margin-left:8px;">
                 <span style="font-size:12px;color:var(--muted);">Background</span>
@@ -442,6 +449,7 @@
               </label>
 
           <span class="mini-note" style="margin:0">Click to rotate forward; Shift-click to reverse.</span>
+          <span id="viewerSymmetryStatus" class="status" role="status"></span>
 
         </div>
 
@@ -1450,10 +1458,11 @@ H -0.757200  0.000000  0.586500</textarea>
 <script src="orbital-visualization/orbital-contributions.js?v=20261130-molden-g"></script>
 <script src="orbital-visualization/orbital-grid.js?v=20261130-molden-g"></script>
 
-<script src="assets/js/molecule-and-ui.js?v=20261201-pdb-workspace"></script>
+<script src="assets/js/molecule-and-ui.js?v=20261202-pyscf-coordinate-precision"></script>
+<script src="assets/js/molecular-symmetry.js?v=8"></script>
 <script src="assets/js/builder-3d.js?v=20261112-molecule-rotation"></script>
 <script src="assets/js/browser-uff.js?v=20261111-fast2"></script>
-<script src="assets/js/molecule-builder.js?v=20261111-fast10"></script>
+<script src="assets/js/molecule-builder.js?v=20261202-fixed-symmetry-tolerance"></script>
 
 <script src="orbital-visualization/surface-gpu.js?v=20261029-surfaces1"></script>
 <script src="orbital-visualization/three-orbitals.js?v=20261102-click-hide"></script>

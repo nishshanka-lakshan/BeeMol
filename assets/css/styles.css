@@ -862,6 +862,10 @@
 #orbitalWorkspace .orbital-actions button { width:40px;height:36px; }
 .orbital-icon-button { display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:7px; }
 .orbital-icon-button svg { flex-shrink:0;pointer-events:none; }
+.viewer-zoom-actions { display:inline-flex; gap:5px; }
+#orbitalWorkspace :is(#symmetrizeViewer, #viewerSymmetryStatus) { display:none; }
+#viewerSymmetryStatus { flex-basis:100%; }
+#viewerSymmetryStatus:empty { position:absolute; }
 .orbital-icon-button:focus-visible, #orbitalPropertiesHost [role="tab"]:focus-visible { outline:2px solid var(--accent);outline-offset:2px; }
 .orbital-advanced,.orbital-help { margin-top:12px;border-top:1px solid var(--border);padding-top:10px;font-size:12px; }
 .orbital-advanced summary,.orbital-help summary { cursor:pointer;color:var(--muted);padding:4px 0; }
@@ -1259,6 +1263,9 @@ main.container:not(.waterbox-active):not(.analysis-active) #moleculeFocusView,
 .about-content p{text-align:justify;hyphens:auto}
 
 #drawMolecule { margin-bottom:10px; }
+.molecule-build { margin-block:8px; }
+.molecule-build > summary { cursor:pointer; font-weight:600; }
+.molecule-build[open] > summary { margin-bottom:8px; }
 #moleculeBuilder { width:min(900px,calc(100vw - 32px));max-height:90dvh;overflow:auto;box-sizing:border-box;padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text); }
 #moleculeBuilder::backdrop { background:#0008; }
 #moleculeBuilder [hidden] { display:none !important; }

@@ -1,6 +1,6 @@
 /* BeeMol extracted JavaScript: assets/js/molecule-and-ui.js */
 
-function normalizeXYZ(raw){
+function normalizeXYZ(raw, preserveCoordinateText = false){
 
   const lines = String(raw).replace(/^\uFEFF/, '').split(/\r?\n/);
   while (lines.length && !lines[0].trim()) lines.shift();
@@ -12,7 +12,7 @@ function normalizeXYZ(raw){
 
   for(const line of coordinateLines){
 
-    const p = line.trim().split(/\s+/);
+    const p = line.trim().replace(/;$/, '').split(/\s+/);
 
     if(p.length < 4) continue;
 
@@ -36,7 +36,13 @@ function normalizeXYZ(raw){
 
     ){
 
-      atomLines.push(`${element}   ${x}   ${y}   ${z}`);
+      const coordinates = [x, y, z];
+      if (preserveCoordinateText) {
+        p.slice(1, 4).forEach((value, index) => {
+          if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) coordinates[index] = value;
+        });
+      }
+      atomLines.push([element, ...coordinates].join("   "));
 
     }
 
@@ -54,9 +60,9 @@ function normalizeXYZ(raw){
 
 }
 
-function getAtomLines(raw){
+function getAtomLines(raw, preserveCoordinateText = false){
 
-  const normalized = normalizeXYZ(raw);
+  const normalized = normalizeXYZ(raw, preserveCoordinateText);
 
   const lines = normalized.trim().split(/\r?\n/);
 
@@ -524,15 +530,8 @@ enableBondAtomSelection();
 
 function atomBlock(){
 
-  const lines = getAtomLines(document.getElementById("xyzInput").value);
-
-  return lines.map(line => {
-
-    const p = line.trim().split(/\s+/);
-
-    return `    ${p[0]}   ${p[1]}   ${p[2]}   ${p[3]}`;
-
-  }).join("\n");
+  const lines = getAtomLines(document.getElementById("xyzInput").value, true);
+  return lines.map(line => `    ${line}`).join("\n");
 
 }
 

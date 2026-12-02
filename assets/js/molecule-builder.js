@@ -21,6 +21,10 @@
           <button type="button" id="builderLabels" aria-label="Show atom labels" title="Show atom labels" aria-pressed="false">Aa</button>
           <button type="button" id="builderNumbers" aria-label="Show atom numbers" title="Show atom numbers" aria-pressed="false">123</button>
         </div>
+        <details class="molecule-build">
+          <summary>Build</summary>
+          <button id="builderSymmetrize" type="button">Symmetrize Molecule</button>
+        </details>
       </div>
       <div id="builderCanvas" aria-label="Interactive 3D molecule editor"></div>
       <div class="builder-icon-tools" role="toolbar" aria-label="Structure actions"><button id="builderUndo" type="button" aria-label="Undo last edit" title="Undo last edit">↶</button><button id="builderClear" type="button" aria-label="Clear molecule" title="Clear molecule">⌧</button><button id="builderBenzene" type="button" aria-label="Insert benzene template" title="Insert benzene template">⌬</button></div>
@@ -138,6 +142,40 @@
       $('builderStatus').textContent=error.name==='AbortError'?'Geometry request cancelled or timed out. Try a smaller molecule.':error instanceof TypeError?'Could not load the browser optimizer. Check your internet connection and refresh.':error.message;
     } finally {
       request=null; controls.forEach(el=>el.disabled=false); $('builderUse').disabled=!result; draw();
+    }
+  };
+  $('builderSymmetrize').onclick = async () => {
+    if (request) return;
+    const controls = Array.from(dialog.querySelectorAll('input, select, button')).filter(el => !el.disabled);
+    request = new AbortController();
+    controls.forEach(el => el.disabled = true);
+    try {
+      const cartesian = atoms.map(a => ({
+        element: a.elem, x: (a.x - 360) / 45, y: (170 - a.y) / 45, z: a.z || 0
+      }));
+      const symmetry = window.BeeMolSymmetry;
+      $('builderStatus').textContent = 'Detecting molecular symmetry…';
+      const geometry = await symmetry.symmetrize(cartesian, request.signal);
+      if (symmetry.hasAdjustment(geometry)) {
+        save();
+        atoms = atoms.map((a, i) => {
+          const [x, y, z] = geometry.coordinates[i];
+          return {...a, x: 360 + x * 45, y: 170 - y * 45, z};
+        });
+      }
+      result = {
+        xyz: symmetry.xyz(cartesian, geometry.coordinates, geometry.pointGroup),
+        charge: atoms.reduce((sum, atom) => sum + atom.charge, 0),
+        spin: $('spin').value
+      };
+      $('builderStatus').textContent = symmetry.status(geometry);
+    } catch (error) {
+      $('builderStatus').textContent = error.name === 'AbortError' ? 'Symmetrization cancelled.' : error.message;
+    } finally {
+      request = null;
+      controls.forEach(el => el.disabled = false);
+      $('builderUse').disabled = !result;
+      draw();
     }
   };
   async function saveOptimizedStructure(data) {

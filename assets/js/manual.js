@@ -11,6 +11,7 @@
         <a data-manual-only href="#manualAnalysis">Analysis</a>
   `);
 
+  const symmetryIcon = document.querySelector('#symmetrizeViewer svg')?.outerHTML ?? 'Symmetrize Molecule';
   document.querySelector('#aboutMolecule > [data-about-only]').insertAdjacentHTML('beforebegin', String.raw`
           <h3 data-manual-only>Draw molecule</h3>
           <ul class="builder-icon-tools manual-draw-tools" aria-label="Draw molecule controls" data-no-tooltips data-manual-only>
@@ -39,6 +40,10 @@
             <li><strong>Change the display.</strong> In <strong>Coordinates</strong>, choose <strong>Normal</strong>, <strong>Sticks only</strong>, or <strong>Hide atoms and bonds</strong> under <strong>Molecule display</strong>. Turn on <strong>Show atom labels</strong> or <strong>Show atom numbers</strong> to identify atoms. In <strong>Advanced</strong>, adjust <strong>Bond cutoff factor</strong> if expected bonds are missing or extra bonds appear.</li>
             <li><strong>Export PySCF input.</strong> In <strong>Basic</strong>, set <strong>Method 1</strong>, <strong>Method 2</strong>, <strong>Basis Set</strong>, <strong>Charge</strong>, and <strong>Spin = Nα − Nβ</strong>. Review <strong>Generated PySCF Input</strong>, then use <button type="button" aria-disabled="true" tabindex="-1">Copy PySCF</button> or <button type="button" aria-disabled="true" tabindex="-1" class="primary">Download .py</button> under <strong>Coordinates</strong>.</li>
           </ul>
+          <h3 data-manual-only>Symmetrize a molecule</h3>
+          <p data-manual-only data-no-tooltips>Click <button type="button" class="orbital-icon-button" aria-disabled="true" tabindex="-1" aria-label="Symmetrize Molecule">${symmetryIcon}</button> <strong>Symmetrize Molecule</strong> next to <strong>Zoom</strong> in the viewer toolbar. In the drawing editor, choose <strong>Build → Symmetrize Molecule</strong>.</p>
+          <p data-manual-only>BeeMol runs MolSym, an open-source Python library, in the browser to detect the molecule’s point group. A point group describes which rotations, reflections, or inversions map the molecule onto itself. BeeMol averages symmetry-related positions of atoms of the same element, with a maximum movement of <strong>0.050 Å</strong> per atom. <a href="https://molsym.readthedocs.io/en/latest/usage.html">MolSym documentation</a></p>
+          <p data-manual-only>Symmetrization runs only when selected. The resulting coordinates appear with five decimal places in <strong>Coordinates</strong> and <strong>Generated PySCF Input</strong>, including zeros as <code>0.00000</code>.</p>
   `);
 
   document.querySelector('#aboutOrbitals').insertAdjacentHTML('beforebegin', String.raw`
