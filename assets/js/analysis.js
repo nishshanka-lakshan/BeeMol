@@ -663,13 +663,59 @@
       figureArea.after($('phaseMagnitudeContributions'));
       figureArea.setAttribute('aria-label', 'Combined figure. Pinch on the touchpad to zoom.');
       let figureZoom = 1;
-      figureArea.addEventListener('wheel', event => {
-        if (!event.ctrlKey || !figureArea.querySelector('svg')) return;
+      let gestureScale = null;
+      let touchSpan = 0;
+      const pinchSpan = ([first, second]) => Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+      figureArea.addEventListener('touchstart', event => {
+        if (!spectrumMode() || event.touches.length !== 2 || !$('analysisPlot').querySelector('svg')) return;
         event.preventDefault();
+        touchSpan = pinchSpan(event.touches);
+      }, { passive: false });
+      figureArea.addEventListener('touchmove', event => {
+        if (!touchSpan || event.touches.length !== 2 || !spectrumMode()) return;
+        const svg = $('analysisPlot').querySelector('svg');
+        if (!svg) return;
+        event.preventDefault();
+        const span = pinchSpan(event.touches);
+        if (!span) return;
+        const [first, second] = event.touches;
+        spectrum.zoom(span / touchSpan, (first.clientX + second.clientX) / 2, (first.clientY + second.clientY) / 2);
+        touchSpan = span;
+      }, { passive: false });
+      figureArea.addEventListener('touchend', () => { touchSpan = 0; });
+      figureArea.addEventListener('touchcancel', () => { touchSpan = 0; });
+      figureArea.addEventListener('gesturestart', event => {
+        if (!spectrumMode() || !$('analysisPlot').querySelector('svg')) return;
+        event.preventDefault();
+        if (touchSpan) return;
+        gestureScale = 1;
+      }, { passive: false });
+      figureArea.addEventListener('gesturechange', event => {
+        if (gestureScale === null || !spectrumMode()) return;
+        const svg = $('analysisPlot').querySelector('svg');
+        if (!svg || !(event.scale > 0)) return;
+        event.preventDefault();
+        if (touchSpan) return;
+        spectrum.zoom(event.scale / gestureScale, event.clientX, event.clientY);
+        gestureScale = event.scale;
+      }, { passive: false });
+      figureArea.addEventListener('gestureend', () => { gestureScale = null; });
+      figureArea.addEventListener('wheel', event => {
+        const svg = figureArea.querySelector('svg');
+        if (!event.ctrlKey || !svg) return;
+        event.preventDefault();
+        if (spectrumMode()) {
+          if (gestureScale === null && !touchSpan) spectrum.zoom(Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY);
+          return;
+        }
         figureZoom = Math.max(0.5, Math.min(4, figureZoom * Math.exp(-event.deltaY * 0.01)));
         alignMovieAxes();
       }, { passive: false });
       figureArea.addEventListener('dblclick', () => {
+        if (spectrumMode()) {
+          spectrum.resetZoom();
+          return;
+        }
         figureZoom = 1;
         alignMovieAxes();
       });
@@ -726,7 +772,7 @@
             }
             svg.append(content);
           }
-          const zoom = !movie ? figureZoom : 1;
+          const zoom = !movie && !spectrumMode() ? figureZoom : 1;
           const { x, y } = svg.viewBox.baseVal;
           content.setAttribute('transform', `translate(${x} ${y}) scale(${zoom}) translate(${-x} ${-y})`);
         }
@@ -740,7 +786,7 @@
         }
         if (!comparing) {
           figures.filter(Boolean).forEach(svg => {
-            svg.style.width = phaseMode() ? '100%' : '';
+            if (!spectrumMode()) svg.style.width = phaseMode() ? '100%' : '';
             svg.style.height = phaseMode() ? 'auto' : '';
             svg.style.marginLeft = '';
             svg.querySelectorAll('text[data-original-font-size]').forEach(text => {
@@ -1126,15 +1172,19 @@
       const plotTitles = { autocorrelation: 'Autocorrelation function', 'autocorrelation-phase': 'Relative Phase Alignment of Cationic States', spectrum: 'Spectrum' };
       const plotSettingStates = new Map();
       const plotSettingInputs = () => Array.from($('analysisSettingsPanel').querySelectorAll('input[id^="plot"], select[id^="plot"]'));
-      const spectrumAppearanceKey = 'beemol.spectrum.appearance.v2';
+      const spectrumAppearanceKey = 'beemol.spectrum.appearance.v3';
+      const spectrumTickCount = '4';
       try {
         const storedAppearance = localStorage.getItem(spectrumAppearanceKey);
-        const savedAppearance = JSON.parse(storedAppearance ?? localStorage.getItem('beemol.spectrum.appearance.v1'));
+        const previousAppearance = localStorage.getItem('beemol.spectrum.appearance.v2');
+        const savedAppearance = JSON.parse(storedAppearance ?? previousAppearance ?? localStorage.getItem('beemol.spectrum.appearance.v1'));
         if (Array.isArray(savedAppearance)) plotSettingStates.set('spectrum', savedAppearance.filter(row =>
           Array.isArray(row) && row.length === 3 && typeof row[0] === 'string' &&
           typeof row[1] === 'string' && typeof row[2] === 'boolean' &&
-          (storedAppearance !== null || !axisLimitIds.includes(row[0])) &&
-          plotSettingInputs().some(input => input.id === row[0])));
+          (storedAppearance !== null || previousAppearance !== null || !axisLimitIds.includes(row[0])) &&
+          plotSettingInputs().some(input => input.id === row[0]))
+          .map(row => storedAppearance === null && row[0] === 'plotXTickCount' && row[1] === '6'
+            ? [row[0], spectrumTickCount, row[2]] : row));
       } catch (_) { /* Use defaults when storage is unavailable. */ }
       const rememberSpectrumAppearance = () => {
         if (!spectrumMode()) return;
@@ -1163,6 +1213,7 @@
           $(id).checked = checked;
         });
         if (spectrumMode()) {
+          if (!incomingSettings?.some(([id]) => id === 'plotXTickCount')) $('plotXTickCount').value = spectrumTickCount;
           for (const id of ['plotBoxWidth', 'plotBoxHeight', ...axisLimitIds]) {
             if (!incomingSettings?.some(([settingId]) => settingId === id)) $(id).value = $(id).defaultValue;
           }

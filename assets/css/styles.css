@@ -1382,6 +1382,7 @@ main.container:not(.waterbox-active):not(.analysis-active) #moleculeFocusView,
   flex:0 0 auto;
   min-width:0;
   overflow:visible;
+  touch-action:pan-x pan-y;
 }
 #analysisWorkspace.spectrum-active #analysisPlot:has(> svg) {
   width:max-content;

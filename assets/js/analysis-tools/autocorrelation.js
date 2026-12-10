@@ -775,7 +775,11 @@
       };
       const xTickCount = integerSetting('plotXTickCount', 6, 2, 30);
       const yTickCount = integerSetting('plotYTickCount', 3, 2, 30);
-      const xDecimals = integerSetting('plotXDecimals', 2, 0, 10);
+      const xTickStep = (xmax - xmin) / (xTickCount - 1);
+      const requestedXDecimals = integerSetting('plotXDecimals', 2, 0, 10);
+      const xDecimals = options.distinctXTickLabels && xTickStep > 0
+        ? Math.max(requestedXDecimals, Math.min(20, Math.ceil(-Math.log10(xTickStep))))
+        : requestedXDecimals;
       const yDecimals = integerSetting('plotYDecimals', 2, 0, 10);
       const tick = (value, decimals) => {
         const text = value.toFixed(decimals);

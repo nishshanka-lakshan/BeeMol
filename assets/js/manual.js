@@ -106,8 +106,8 @@
           </ul>
           <h3>Spectrum</h3>
           <ul class="manual-molecule-steps" data-no-tooltips>
-            <li>Choose <strong>Spectrum</strong> under <strong>Plot type</strong>. In <strong>Spectrum settings</strong>, select <strong>MRADC</strong> or <strong>QDNEVPT2</strong> and enter one intensity or oscillator strength per transition. Enter transition energies in eV, or for QDNEVPT2 choose <strong>Total energies (Hartree)</strong> and list the ground state first.</li>
-            <li>Set <strong>Broadening (eV)</strong>, <strong>Spectrum shift (eV)</strong>, and the <strong>Omega minimum (eV)</strong>, <strong>Omega maximum (eV)</strong>, and <strong>Omega step (eV)</strong> for the plot grid. Click <button type="button" aria-disabled="true" tabindex="-1">Calculate spectrum</button>. Use <strong>Normalize line</strong> or <strong>Show sticks</strong> to change how the spectrum appears.</li>
+            <li>Choose <strong>Spectrum</strong> under <strong>Plot type</strong>. In <strong>Spectrum settings</strong>, select <strong>MRADC</strong> or <strong>QDNEVPT2</strong> and enter one intensity or oscillator strength per transition. Enter transition energies in eV. For QDNEVPT2, choose <strong>a.u.</strong> or <strong>eV</strong>.</li>
+            <li>Set the broadening, spectrum shift, and omega grid in the selected calculation units. Use <strong>Plot settings → Plot → X-axis units</strong> to choose eV or a.u. for the plot and text export. Click <button type="button" aria-disabled="true" tabindex="-1">Calculate spectrum</button>. Use <strong>Normalize line</strong> or <strong>Show sticks</strong> to change how the spectrum appears.</li>
             <li>Use <button type="button" aria-disabled="true" tabindex="-1">Save overlay and start next spectrum</button> to compare spectra. Export the figure from <strong>Plot settings → Export</strong>, or click <button type="button" aria-disabled="true" tabindex="-1">Download spectrum .txt</button> for the sampled data.</li>
           </ul>
         </section>
