@@ -586,7 +586,7 @@
       for (const [id, value, checked] of [
         ['plotTransform', 'none'], ['plotTwoTone', '', false], ['plotLegend', '', true],
         ['plotXMin', ''], ['plotXMax', ''], ['plotYMin', ''], ['plotYMax', '1'],
-        ['plotBoxWidth', '1200'], ['plotBoxHeight', '300'],
+        ['plotBoxWidth', '1200'], ['plotBoxHeight', '200'],
         ['plotLegendPosition', 'top'], ['plotLegendX', '0'], ['plotLegendY', '0']
       ]) analyticalStyle[id] = { value, checked };
       const analyticalFields = $('analysisEnergyPanel').querySelector('.analysis-individual-style');
@@ -1169,7 +1169,7 @@
         'plotTitle', 'plotXLabel', 'plotYLabel'
       ].map(id => $(id)?.closest('label')).filter(Boolean);
       const savedControlDisplays = new Map(phaseHiddenControls.map(node => [node, node.style.display]));
-      const plotTitles = { autocorrelation: 'Autocorrelation function', 'autocorrelation-phase': 'Relative Phase Alignment of Cationic States', spectrum: 'Spectrum' };
+      const plotTitles = { autocorrelation: '', 'autocorrelation-phase': 'Relative Phase Alignment of Cationic States', spectrum: 'Spectrum' };
       const plotSettingStates = new Map();
       const plotSettingInputs = () => Array.from($('analysisSettingsPanel').querySelectorAll('input[id^="plot"], select[id^="plot"]'));
       const spectrumAppearanceKey = 'beemol.spectrum.appearance.v3';
@@ -1240,7 +1240,7 @@
         draw();
       };
 
-      $('plotTitle').value = 'Autocorrelation function';
+      $('plotTitle').value = plotTitles.autocorrelation;
 
       $('plotXLabel').value = 'Time (fs)';
 

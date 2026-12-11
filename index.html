@@ -123,7 +123,7 @@
   <aside id="analysisDatasetsPanel" class="card"><div class="card-header"><h2>Datasets</h2></div><div class="analysis-pad"><label>Upload CSV files<input id="analysisFiles" type="file" accept=".csv,.tsv,.txt" multiple></label><p class="mini-note">First column: time. Remaining columns: real numeric series. Include a header row. Multiple files can be overlaid.</p><div id="analysisDatasets"></div><button id="analysisClear" type="button">Clear datasets</button></div></aside>
   <section id="analysisViewHost" class="card"><button id="analysisFocusView" type="button" aria-label="Expand analysis view" aria-pressed="false" title="Expand analysis view to fill the window"><span aria-hidden="true">⛶</span></button><div id="analysisPlot"></div><p id="analysisResult" role="status" aria-live="polite" class="analysis-pad">Upload CSV files to begin.</p></section>
   <aside id="analysisOptionsPanel" class="card"><div class="card-header"><h2>Plot settings</h2></div><div class="analysis-pad">
-  <label>Title<input id="plotTitle" value="Autocorrelation function"></label>
+  <label>Title<input id="plotTitle"></label>
 
   <!-- Fixed layout: overlay all selected curves in one figure -->
   <input id="plotLayout" type="hidden" value="overlay">
@@ -1475,10 +1475,10 @@ H -0.757200  0.000000  0.586500</textarea>
 
 
 <!-- Individual analysis tools -->
-<script src="assets/js/analysis-tools/autocorrelation.js?v=20261210-spectrum-tick-precision"></script>
+<script src="assets/js/analysis-tools/autocorrelation.js?v=20261210-autocorrelation-print-size"></script>
 <script src="assets/js/analysis-tools/autocorrelation-phase.js?v=20261030-isolation12"></script>
 <script src="assets/js/analysis-tools/spectrum.js?v=20261210-whole-plot-zoom"></script>
-<script src="assets/js/analysis.js?v=20261210-whole-plot-zoom"></script>
+<script src="assets/js/analysis.js?v=20261210-compact-autocorrelation"></script>
 
 <script>
 

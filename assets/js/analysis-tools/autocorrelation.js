@@ -599,6 +599,7 @@
 
       const PH = setting('plotBoxHeight', 200, 150, 1200);
       const titleFontSize = setting('plotTitleFontSize', 23, 8, 48);
+      const title = options.title ?? $('plotTitle').value;
       const legendFontSize = setting('plotLegendFontSize', 23, 8, 48);
       const xLabelFontSize = setting('plotXLabelFontSize', 23, 8, 48);
       const yLabelFontSize = setting('plotYLabelFontSize', 23, 8, 48);
@@ -741,13 +742,15 @@
         throw Error('Legend offsets must be numbers.');
       }
       const legendRowHeight = Math.max(28, maxLegendFontSize + 10);
-      const legendStartY = Math.max(65, maxLegendFontSize + 45);
+      const hasTitle = Boolean(title.trim());
+      const legendStartY = hasTitle ? Math.max(65, maxLegendFontSize + 45) : 13 + maxLegendFontSize;
       const legendHeight = legendRows.length
         ? maxLegendFontSize + (legendRows.length - 1) * legendRowHeight
         : 0;
       const isTopLegend = ['top', 'top-left', 'top-right'].includes(legendPosition);
+      const legendBaselineToAxis = hasTitle ? maxLegendFontSize + 10 : 13;
       const T = isTopLegend && legendRows.length
-        ? legendStartY + legendHeight + 10
+        ? legendStartY + (legendRows.length - 1) * legendRowHeight + legendBaselineToAxis
         : 65;
       const xLabelY = T + PH + 65;
       const bottomLegendHeight = legendPosition === 'bottom' && legendRows.length
@@ -796,7 +799,7 @@
 
              role="img"
 
-             aria-label="${esc(options.title ?? $('plotTitle').value)}">
+             aria-label="${esc(title)}">
 
 
 
@@ -829,7 +832,7 @@
                   text-anchor="middle" font-size="${titleFontSize}"
                    font-weight="${fontWeight('plotTitleFontBold')}">
 
-              ${esc(options.title ?? $('plotTitle').value)}
+              ${esc(title)}
 
             </text>
 
@@ -1137,7 +1140,15 @@
 
 
 
-  function exportFigure(target = $('analysisPlot')) {
+  const autocorrelationPrintWidth = 17;
+
+  function isAutocorrelationExport(plotTarget) {
+    return Boolean(plotTarget) || $('analysisPlotType')?.value === 'autocorrelation';
+  }
+
+  function exportFigure({ plotTarget, raster = false } = {}) {
+
+    const target = plotTarget || $('analysisPlot');
 
     const svg = target.querySelector('svg');
 
@@ -1156,9 +1167,23 @@
       // Export every plot independently of the display layout and figure zoom.
       const viewBox = svg.dataset.fullViewBox || svg.getAttribute('viewBox');
       const [, , width, height] = viewBox.split(/\s+/).map(Number);
+      const plotType = $('analysisPlotType')?.value;
+      let scale = raster ? 6 : 1;
+      const isAutocorrelation = isAutocorrelationExport(plotTarget);
+      if (isAutocorrelation && raster) {
+        scale = 8;
+      } else if (plotType === 'autocorrelation-phase' && raster) {
+        scale = Number($('phaseExportScale')?.value || 6);
+      }
       copy.setAttribute('viewBox', viewBox);
-      copy.setAttribute('width', width);
-      copy.setAttribute('height', height);
+      if (!raster && isAutocorrelation) {
+        // Give Office an explicit physical size, matching the PNG density metadata.
+        copy.setAttribute('width', `${autocorrelationPrintWidth}in`);
+        copy.setAttribute('height', `${autocorrelationPrintWidth * height / width}in`);
+      } else {
+        copy.setAttribute('width', Math.round(width * scale));
+        copy.setAttribute('height', Math.round(height * scale));
+      }
       copy.removeAttribute('style');
       copy.querySelectorAll('[data-figure-zoom]').forEach(group => group.removeAttribute('transform'));
       // Fixed screen strokes must scale with the high-resolution export.
@@ -1209,7 +1234,7 @@
 
       download(
 
-        new Blob([new XMLSerializer().serializeToString(exportFigure(options.plotTarget))], {
+        new Blob([new XMLSerializer().serializeToString(exportFigure(options))], {
 
           type: 'image/svg+xml;charset=utf-8'
 
@@ -1235,6 +1260,37 @@
 
 
 
+  async function setPNGPrintWidth(blob, pixelWidth, inches) {
+    const data = new DataView(await blob.arrayBuffer());
+    const pixelsPerMeter = Math.round(pixelWidth / (inches * 0.0254));
+    const chunk = new DataView(new ArrayBuffer(21));
+    chunk.setUint32(0, 9);
+    chunk.setUint32(4, 0x70485973); // pHYs
+    chunk.setUint32(8, pixelsPerMeter);
+    chunk.setUint32(12, pixelsPerMeter);
+    chunk.setUint8(16, 1); // Pixels per meter
+
+    let crc = 0xffffffff;
+    for (let index = 4; index < 17; index++) {
+      crc ^= chunk.getUint8(index);
+      for (let bit = 0; bit < 8; bit++) {
+        crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+      }
+    }
+    chunk.setUint32(17, crc ^ 0xffffffff);
+
+    for (let offset = 8; offset + 12 <= data.byteLength;) {
+      const type = data.getUint32(offset + 4);
+      const next = offset + 12 + data.getUint32(offset);
+      if (type === 0x70485973 || type === 0x49444154) { // pHYs or IDAT
+        const end = type === 0x70485973 ? next : offset;
+        return new Blob([blob.slice(0, offset), chunk.buffer, blob.slice(end)], { type: 'image/png' });
+      }
+      offset = next;
+    }
+    throw Error('Could not set PNG print width.');
+  }
+
   function exportPNG(options = {}) {
 
     const button = options.button || $('analysisPNG');
@@ -1245,30 +1301,15 @@
 
     try {
 
-      const svg = exportFigure(options.plotTarget);
+      const svg = exportFigure({ ...options, raster: true });
 
       const text = new XMLSerializer().serializeToString(svg);
 
 
 
-      const exportScale = $('analysisPlotType')?.value === 'autocorrelation-phase'
-        ? Number($('phaseExportScale')?.value || 6) : 6;
-
-
-
-      const width = Math.round(
-
-        Number(svg.getAttribute('width')) * exportScale
-
-      );
-
-
-
-      const height = Math.round(
-
-        Number(svg.getAttribute('height')) * exportScale
-
-      );
+      const width = Number(svg.getAttribute('width'));
+      const height = Number(svg.getAttribute('height'));
+      const printWidth = isAutocorrelationExport(options.plotTarget) ? autocorrelationPrintWidth : null;
 
 
 
@@ -1346,7 +1387,7 @@
 
 
 
-          canvas.toBlob(blob => {
+          canvas.toBlob(async blob => {
 
             button.disabled = false;
 
@@ -1368,21 +1409,14 @@
 
 
 
-            download(
-
-              blob,
-
-              `${options.filename || exportName()}_high_resolution.png`
-
-            );
-
-
-
-            status(
-
-              `PNG exported: ${width} × ${height} pixels.`
-
-            );
+            try {
+              const file = printWidth ? await setPNGPrintWidth(blob, width, printWidth) : blob;
+              download(file, `${options.filename || exportName()}_high_resolution.png`);
+              const printSize = printWidth ? ` · ${printWidth} in wide` : '';
+              status(`PNG exported: ${width} × ${height} pixels${printSize}.`);
+            } catch (error) {
+              status(error.message);
+            }
 
           }, 'image/png');
 
