@@ -13,17 +13,24 @@
   return typeof value==='number'&&Number.isFinite(value)&&value>=Number($(id).min)&&value<=Number($(id).max);
  }
  function values(){
-  const result={};
+  const result={orbitalAtomDisplay:$('orbitalAtomDisplay').value};
   for(const id of ids){
    const input=$(id),value=checks.includes(id)?input.checked:numbers.includes(id)?Number(input.value):input.value;
    if((!numbers.includes(id)||input.value.trim())&&valid(id,value))result[id]=value;
   }
   return result;
  }
- function apply(saved){
+ function apply(saved,fromStorage=false){
   for(const id of ids)if(valid(id,saved[id])){
    if(checks.includes(id))$(id).checked=saved[id];else $(id).value=saved[id];
   }
+  // Older browser preferences stored only the hidden checkbox. Start those
+  // sessions in the visible default, but honor explicit legacy style imports.
+  const mode=saved.orbitalAtomDisplay;
+  const display=['ball-stick','stick','hidden'].includes(mode)
+   ? mode : (!fromStorage&&saved.showOrbitalAtoms===false?'hidden':'ball-stick');
+  $('orbitalAtomDisplay').value=display;
+  $('showOrbitalAtoms').checked=display!=='hidden';
  }
  const status=$('orbitalStyleStatus');
  function save(){
@@ -32,7 +39,7 @@
  }
  try{
   const saved=JSON.parse(localStorage.getItem(key));
-  if(saved&&typeof saved==='object')apply(saved);
+  if(saved&&typeof saved==='object')apply(saved,true);
  }catch(error){/* Keep defaults if saved preferences are unavailable or invalid. */}
  for(const id of ids){
   // Wait until the renderer has handled input (e.g. disabling auto isovalue).
