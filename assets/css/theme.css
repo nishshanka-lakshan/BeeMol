@@ -75,8 +75,6 @@ html[data-theme="light"] .ai-sidebar p,
 html[data-theme="light"] .ai-sidebar details,
 html[data-theme="light"] .ai-header small,
 html[data-theme="light"] .ai-welcome p,
-html[data-theme="light"] .ai-context,
-html[data-theme="light"] .ai-actions small,
 html[data-theme="light"] .ai-message details { color:var(--muted); }
 html[data-theme="light"] #aiError { color:var(--danger); }
 @media(max-width:660px){ .topbar{flex-wrap:wrap}.topbar > .top-actions{order:3;width:100%;max-width:none} }

@@ -89,35 +89,81 @@ Use the plot controls to adjust labels, ranges, and appearance, then export PNG 
 
 ## Optional AI assistant
 
-The AI assistant uses a separate Python gateway at `/api/analyze`. The frontend endpoint is configured in `assets/js/beemol-config.js`.
+The AI assistant uses a separate Python gateway at `/api/analyze`. The local origin list is configured in `assets/js/beemol-config.js`.
 
-### Start the backend locally
+### BeeMolAI on a remote workstation
 
-On macOS, double-click `Start BeeMol.command`. The launcher prompts privately for the Gemini API key when it is not already set and does not save the entered key to a file. Keep its terminal open while using the assistant.
+The launcher serves BeeMol at [127.0.0.1:8787](http://127.0.0.1:8787). This loopback address always means the current computer. SSH chat requires a local installation. Opening BeeMol starts no SSH connection.
 
-Alternatively, set the backend environment variables and run:
+**First setup**
+
+1. Use Python 3.10 or newer and OpenSSH on the local computer. The launcher uses the standard library. RDKit is optional for geometry. The remote host needs Bash, curl, flock, the existing module system, Conda environment and installed Ollama model. No model downloads occur.
+2. Connect to the university VPN if required. Use an existing OpenSSH host entry or add one to `~/.ssh/config` with the reachable hostname and your username. Include `ProxyJump` only if required by your university.
+
+   ```sshconfig
+   Host beemol-server
+       HostName workstation.example.edu
+       User USERNAME
+       # ProxyJump USERNAME@gateway.example.edu
+   ```
+
+3. Copy the example outside the checkout and web server directory. On macOS or Linux, run these commands once from the repository root.
+
+   ```sh
+   mkdir -p ~/.config/beemol
+   cp -n ai/local.example.json ~/.config/beemol/local.json
+   chmod 600 ~/.config/beemol/local.json
+   ```
+
+   Edit `~/.config/beemol/local.json`. Set `host` to your SSH alias or configured hostname and `project` to your remote directory containing `env`. Set `module` to the environment module your workstation requires before using Conda, or leave it empty. Use your own installed model name. Do not put passwords, keys or MFA codes in this file. If upgrading from an earlier version, move your previous `ai/local.json` outside the repository and add the new fields from the template.
+
+4. On macOS double-click **BeeMolAI.app**. The helper runs in the background. Alternatively run `python3 ai/start_beemol.py` for the integrated launcher.
+
+**Optional Live Server setup**
+
+To use a separate local frontend, set `live_origin` in the private file to the exact scheme, loopback hostname and port from your own address bar, without a path. For example, a page at `http://localhost:6317/index.html` uses `http://localhost:6317`. The hostname and port must match exactly. Only enable a local origin you control. Start **BeeMolAI.app** or use `python3 ai/start_beemol.py --live-server`. The `BEEMOL_LIVE_ORIGIN` environment variable overrides the private setting in this mode. Restart the helper after changes. Leave the setting empty to use the integrated launcher.
+
+**Daily use**
+
+Choose **Chat → Log in via SSH**. Check the SSH username and host in the sidebar. When OpenSSH asks, enter your password or MFA response there and press Continue within two minutes. The response passes through the local page and helper to OpenSSH and is cleared from the field on submission. Only use a trusted local page. Decline any browser password-saving prompts. Host keys must already be verified and trusted in OpenSSH. Connect checks the forwarded service, starts it when unavailable, lists installed models and preloads the configured model. If several models are installed, selecting one loads it automatically. Model names come from Ollama. The application does not train models or run generated code.
+
+**Stop** interrupts the active generation by closing its upstream socket. Ollama manages idle model eviction using keep_alive. **Disconnect** closes the launcher's SSH process and leaves Ollama running. Closing a tab leaves the tunnel open. Ctrl+C in the launcher shuts down the local server and tunnel.
+
+Chats, including computed evidence, are saved in browser local storage for the current origin. Use **Clear chats** or clear site data to delete them. Clearing browsing history alone may leave site data intact. The existing app still loads third-party browser libraries, so this is not an offline distribution.
+
+**Train BeeMolAI**
+
+Select **Train BeeMolAI** to save a question and a reviewed answer, or **Correct response** to edit an existing reply before saving it as an example. Select a saved question to revise it. Repeating the same question (ignoring case and whitespace) returns the saved answer directly, without running inference or analyzing new data. For different questions the browser matches keywords and includes at most one relevant example, subject to the model context limit. This does not update model weights.
+
+Examples live in local storage for the current browser and site, separately from chat history. **Clear chats** leaves examples intact. Delete examples individually in the training panel or use **Export JSONL** to keep a copy before clearing site data. Only save material you can share with the workstation.
+
+**Data and performance**
+
+The gateway computes evidence from selected datasets locally and streams newline-delimited responses from Ollama. Only visible dataset summaries, recent chat, matching examples and questions go to the model. Geometry and orbital metadata are excluded by default. The prompt uses a conservative byte budget and may omit large fields or old turns. Inspect computed evidence and verify interpretations independently.
+
+Edit `~/.config/beemol/local.json` and restart the launcher to tune the defaults in `ai/local.example.json`. The default tunnel maps local 127.0.0.1:11435 to remote 127.0.0.1:11434. The native /api/chat route supports streaming, timing and options. The equivalent OpenAI base is http://127.0.0.1:11435/v1. Defaults are qwen2.5-coder:7b, 4096 context tokens, 512 output tokens, temperature 0.2 and 15m keep-alive. Load and generation timeouts are in seconds (240 and 600). Parallelism applies when starting Ollama. The gateway accepts one operation at a time. Streaming displays output sooner. Reported tokens/s uses Ollama evaluation time and excludes loading.
+
+**Troubleshooting**
+
+- Test the configured host with `ssh beemol-server` (substitute your alias). Check VPN, DNS, jump host, username, SSH agent and terminal prompts. After a dropped connection choose Log in via SSH again.
+- For a port conflict change `port` in the private JSON and restart. The launcher never adopts an unknown listener. While connected, check `curl --noproxy '*' http://127.0.0.1:11435/api/tags` and `/api/ps` on the same host.
+- For startup errors check the remote project's `beemol-ollama.log`. The login shell loads the configured module if needed, activates ./env and uses env/models/ollama. Startup uses a lock and records the PID in beemol-ollama.pid. Existing services retain their environment. Verify a reused instance is loopback-only and serves the expected local weights.
+- If the model is missing choose an installed model. For slow generation lower num_predict or increase generation_timeout. GPU information uses nvidia-smi when available and loaded model VRAM from /api/ps. Check the remote GPU and competing jobs if inference stays on CPU.
+
+Run `python3 -m unittest discover -s ai/backend` with the geometry dependencies installed. The provider tests simulate SSH and use loopback HTTP fixtures.
+
+### Standalone gateway
+
+Set the backend environment variables and run:
 
 ```bash
 python3 ai/backend/server.py
 ```
 
-Choose a model ID available to your provider account. The source includes a default model string, but model availability must be checked with the provider.
-
-For local use, set the frontend endpoint in `assets/js/beemol-config.js`:
-
-```javascript
-window.BEEMOL_API_ENDPOINT = 'http://127.0.0.1:8787/api/analyze';
-```
-
-Serve the frontend at `http://localhost:8000`. If using another frontend origin, configure `BEEMOL_ALLOWED_ORIGIN` to match it.
-
-### Backend configuration
+The standalone gateway supports numerical analysis and geometry only.
 
 | Variable | Purpose |
 | --- | --- |
-| `BEEMOL_MODEL_API_KEY` | Private API key used by the backend to contact the model provider. |
-| `BEEMOL_MODEL` | Model ID available to your provider account. |
-| `BEEMOL_MODEL_BASE_URL` | OpenAI-compatible API base URL. With a key configured, the default points to the Gemini compatibility endpoint. |
 | `BEEMOL_ALLOWED_ORIGIN` | Allowed frontend origin, including scheme and hostname, without a path or trailing slash. |
 | `BEEMOL_HOST` | Backend bind address. Defaults to `127.0.0.1`; hosted deployments use `0.0.0.0`. |
 | `PORT` | Backend port. Defaults to `8787`. |
@@ -126,13 +172,11 @@ Analysis uses the Python standard library. Molecular geometry generation additio
 
 ### Data and interpretation
 
-When AI analysis is requested, the selected datasets and contextual metadata included in the request are sent to the configured backend and model provider. Keep API keys in backend environment variables. Never place them in frontend JavaScript or commit them to the repository.
-
 AI responses require scientific review. Autocorrelation peaks alone do not establish spatial charge migration or identify its mechanism; those conclusions require supporting electronic-structure and real-space information.
 
 ## Deployment
 
-The frontend can be hosted on GitHub Pages. The optional AI backend is deployed separately using the included Render Blueprint.
+The frontend can be hosted on GitHub Pages. The optional numerical backend is deployed separately using the included Render Blueprint.
 
 ### GitHub Pages
 
@@ -144,30 +188,7 @@ The frontend can be hosted on GitHub Pages. The optional AI backend is deployed 
 ### Render backend
 
 1. Create a [Render Blueprint](https://dashboard.render.com/) connected to the repository. Render reads `render.yaml`.
-2. Set `BEEMOL_MODEL` to an available model ID and `BEEMOL_MODEL_API_KEY` to your private API key.
-3. Verify the backend health endpoint:
-
-   ```text
-   https://YOUR-SERVICE.onrender.com/health
-   ```
-
-   Expected response:
-
-   ```json
-   {"status":"ok"}
-   ```
-
-4. Update `assets/js/beemol-config.js`:
-
-   ```javascript
-   window.BEEMOL_API_ENDPOINT = 'https://YOUR-SERVICE.onrender.com/api/analyze';
-   ```
-
-5. Commit and push the endpoint change.
-
-For a fork or custom domain, update `BEEMOL_ALLOWED_ORIGIN` to the exact frontend origin. For GitHub Pages, this is typically `https://YOUR-USERNAME.github.io`, without the repository path.
-
-The included backend has no user authentication or rate limiting. CORS restricts browser access but does not prevent direct API requests. Configure provider quotas and appropriate access controls before operating a widely shared service. Free hosting instances may take time to respond after inactivity.
+2. Set `BEEMOL_ALLOWED_ORIGIN` to the trusted frontend origin. Check the service at `/health`. This deployment has no SSH access or chat model. Configure authentication and rate limiting before sharing the API.
 
 ## Project structure
 
@@ -184,7 +205,7 @@ BeeMol/
 │       ├── analysis.js                # Analysis workspace
 │       ├── analysis-tools/            # Plotting modules
 │       ├── beemol-ai.js               # AI assistant interface
-│       └── beemol-config.js           # Backend endpoint configuration
+│       └── beemol-config.js           # Local frontend origins
 ├── orbital-visualization/
 │   ├── orbital-grid.js                # Molden parsing and orbital grids
 │   ├── orbital-renderer.js            # Orbital controls, exports, and animation
@@ -214,7 +235,7 @@ Orbital surfaces are extracted with marching tetrahedra and rendered using Three
 | Blank or outdated viewer | Run through an HTTP server, verify WebGL support, and hard-refresh the page to clear cached scripts. |
 | Orbital looks too small or too large | Check manual versus automatic isovalue settings, grid resolution, and the quantity represented by the file. |
 | Analysis workspace does not load | Check whether `autocorrelation-phase.js` is present and inspect the browser console for script errors. |
-| AI assistant cannot connect | Verify the configured endpoint, backend health, allowed origin, and provider credentials. |
+| AI assistant cannot connect | Check BeeMolAI.app, VPN, SSH login and model availability. |
 | Model request fails | Confirm that the configured model ID and API endpoint are available to your account. |
 | Browser becomes unresponsive | Reduce orbital grid size or work with smaller datasets. |
 

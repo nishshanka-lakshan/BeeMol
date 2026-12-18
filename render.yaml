@@ -10,10 +10,4 @@ services:
       - key: BEEMOL_HOST
         value: 0.0.0.0
       - key: BEEMOL_ALLOWED_ORIGIN
-        value: https://nishshanka-lakshan.github.io
-      - key: BEEMOL_MODEL_BASE_URL
-        value: https://generativelanguage.googleapis.com/v1beta/openai
-      - key: BEEMOL_MODEL
-        sync: false
-      - key: BEEMOL_MODEL_API_KEY
         sync: false

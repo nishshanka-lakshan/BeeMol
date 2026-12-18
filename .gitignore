@@ -6,3 +6,20 @@ __pycache__/
 _site/
 
 .venv/
+/ai/local.json
+/ai/env/
+/ai/models/
+*.gguf
+*.pem
+/id_ed25519
+/id_rsa
+# Local settings, exported conversations and reviewed examples
+/ai/local.*.json
+!/ai/local.example.json
+/ai/local.json.*
+beemol-chat*.json
+beemol-examples*.jsonl
+.ssh/
+*.key
+*.p12
+*.pfx

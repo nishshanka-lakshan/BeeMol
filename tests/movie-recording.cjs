@@ -7,7 +7,7 @@ async function testMovieRecording(source) {
     const tracks=[];
     const elements = new Map();
     const element = id => {
-      if (!elements.has(id)) elements.set(id, {value: id === 'animationQuality' ? '1080' : id === 'animationFps' ? '6' : '1', disabled: false, style: {}, innerHTML: '', title: '', getAttribute() { return null; }, setAttribute() {}, removeAttribute() {}});
+      if (!elements.has(id)) elements.set(id, {value: id === 'animationQuality' ? '1080' : id === 'animationFps' ? '6' : '1', disabled: false, style: {}, clientHeight: 720, clientWidth: 1280, append(child) { child.parentElement = this; }, innerHTML: '', title: '', getAttribute() { return null; }, setAttribute() {}, removeAttribute() {}});
       return elements.get(id);
     };
     class Recorder {
@@ -37,7 +37,7 @@ async function testMovieRecording(source) {
     }
     const env = {
       document: {documentElement: {dataset: {}}, addEventListener() {}, getElementById: element, querySelectorAll: () => [], createElement() {
-        const canvas={getContext(type) { check(type==='2d','Record a 2D canvas'); return {drawImage() {}}; }, captureStream(fps) {
+        const canvas={getContext(type) { check(type==='2d','Record a 2D canvas'); return {drawImage() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, fillRect() {}, fillText() {}, measureText(text) { return {width: text.length * 8}; }}; }, captureStream(fps) {
           lastCapture=canvas;
           const track={stopped:false,stop() { this.stopped=true; },requestFrame() {}};tracks.push(track);
           return {fps,getTracks:()=>[track],getVideoTracks:()=>[track]};
@@ -45,7 +45,7 @@ async function testMovieRecording(source) {
       }},
       window: {BeeMolMP4:{async create(){return {async encode(blob){if(mode==='conversion-fail')throw Error('Conversion failed with diagnostics');check(blob.type.includes('webm'),'Encode the intermediate capture');converted=true;return {type:'video/mp4'}},dispose(){encoderDisposed=true}}}},MediaRecorder: Recorder, addEventListener() {}, BeeMolThree: {createMovieOutput: createOutput}},
       performance:{now:()=>elapsed},
-      MediaRecorder: Recorder, console: {warn() {}}, importedMolden: {orbitals: [{}]}, cubeFiles: new Map(),
+      MediaRecorder: Recorder, viewerMode: 'orbitals', orbitalPropertiesTab: 'animation', console: {warn() {}}, importedMolden: {orbitals: [{}]}, cubeFiles: new Map(),
       setOrbitalStatus: message => statuses.push(message), orbitalActionIcon: () => '', clearTimeout() {},
       setTimeout(callback, delay) { timers.push(delay);elapsed+=Math.max(delay,0.001); callback(); },
       Blob: class {constructor(chunks, options) { this.type = options.type; }},
