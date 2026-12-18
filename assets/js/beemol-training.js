@@ -1,15 +1,11 @@
 /* Reviewed examples stay separate from chat history. */
 (function(){
 'use strict';
-const key='beemol.training.v1';
+const records=window.BeeMolRecords;
 const normalize=text=>text.toLowerCase().trim().replace(/\s+/g,' ');
 const terms=text=>new Set(normalize(text).match(/[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu)?.filter(
  word=>word.length>1&&!['what','how','why','when','are','can','the','and','for','with','this','that','is','of','to','in','do','you','please','explain','my'].includes(word)));
-function read(){
- const entries=JSON.parse(localStorage.getItem(key)||'[]');
- if(!Array.isArray(entries)||!entries.every(e=>typeof e?.question==='string'&&typeof e.answer==='string'))throw Error('Invalid examples');
- return entries;
-}
+const read=records.read;
 function exact(question){
  try{return read().find(item=>normalize(item.question)===normalize(question))?.answer;}
  catch{return undefined;}
@@ -34,33 +30,50 @@ function init(workspace){
  dialog.id='aiTraining';
  dialog.setAttribute('aria-labelledby','trainTitle');
  dialog.innerHTML=`<header><h2 id="trainTitle">Train BeeMolAI</h2><button type="button" id="trainClose" aria-label="Close">×</button></header>
- <p>Save answers you trust. Repeating a saved question returns its answer directly, without analyzing new data. Similar questions use the example as guidance when it fits. This keeps examples in this browser and leaves model weights unchanged.</p>
+ <section id="serverTraining"></section>
+ <div id="answerEditor" hidden>
+ <section id="paperPanel"></section>
+ <section id="reviewSources"></section>
+ <p>Save answers you trust. Repeating a saved question returns its answer directly, without analyzing new data. Similar questions use the example as guidance when it fits. Examples are saved on your SSH workstation. Model weights stay unchanged.</p>
  <form><label>Question<textarea id="trainQuestion" required rows="2" maxlength="8000"></textarea></label>
  <label>Preferred answer<textarea id="trainAnswer" required rows="5" maxlength="24000"></textarea></label>
  <div><button id="trainSave">Save example</button><button type="reset">New example</button></div></form>
  <p role="status" id="trainNotice"></p>
- <header><strong id="trainCount"></strong><button id="trainExport">Export JSONL</button></header>
- <div id="trainList"></div>`;
+ <header><strong id="trainCount"></strong><button id="trainExport">Export JSONL on server</button></header>
+ <div id="trainList"></div></div>`;
  workspace.append(dialog);
  const $=id=>dialog.querySelector('#'+id);
  const form=dialog.querySelector('form'),question=$('trainQuestion'),answer=$('trainAnswer'),notice=$('trainNotice');
- let editing=null,correction=null;
- function edit(q,a,original){
+ const jobs=window.BeeMolJobs.init($('serverTraining'),dialog);
+ const refreshPapers=window.BeeMolPapers.init($('paperPanel'));
+ let editing=null,correction=null,sources=[];
+ function setSources(items=[]){
+  sources=items;
+  $('reviewSources').replaceChildren();
+  if(items.length){
+   const details=window.BeeMolPapers.sources(items);
+   details.open=true;$('reviewSources').append(details);
+  }
+ }
+ function edit(q,a,original,items){
+  setSources(items);
   editing=original;
   question.value=q;answer.value=a;
   $('trainSave').textContent=original?'Update example':'Save example';
   notice.textContent='';
   answer.focus();
  }
- function update(fn){
+ async function update(fn){
   try{
    const entries=read();
    if(fn(entries)===false)return;
-   localStorage.setItem(key,JSON.stringify(entries));
+   $('trainSave').disabled=true;
+   await records.write('examples',{examples:entries});
    form.reset();list();
-   notice.textContent='Saved in this browser.';
+   notice.textContent='Saved on the workstation.';
    return true;
-  }catch{notice.textContent='Could not save. Check browser storage permissions and available space.';}
+  }catch(error){notice.textContent='Save failed. '+error.message;}
+  finally{$('trainSave').disabled=false;}
  }
  function list(){
   $('trainList').replaceChildren();
@@ -70,7 +83,7 @@ function init(workspace){
   for(const item of entries){
    const row=document.createElement('div'),open=document.createElement('button'),remove=document.createElement('button');
    open.textContent=item.question;
-   open.onclick=()=>edit(item.question,item.answer,item.question);
+   open.onclick=()=>edit(item.question,item.answer,item.question,item.sources);
    remove.textContent='Delete';
    remove.onclick=()=>{
     if(!confirm('Delete this saved example?'))return;
@@ -82,28 +95,32 @@ function init(workspace){
    row.append(open,remove);$('trainList').append(row);
   }
  }
- function show(q='',a='',apply=null){
+ function show(q='',a='',apply=null,items=[]){
+  $('trainTitle').textContent='Correct response';
+  $('answerEditor').hidden=false;
+  $('serverTraining').hidden=true;
+  refreshPapers();
   correction=apply?{question:q,apply}:null;
   dialog.showModal();
   try{
    list();
    const match=read().find(e=>normalize(e.question)===normalize(q));
-   edit(q,match?.answer??a,match?.question);
+   edit(q,items.length?a:match?.answer??a,match?.question,items.length?items:match?.sources);
    if(!q)question.focus();
-  }catch{notice.textContent='Saved examples are unavailable. Check browser storage.';}
+  }catch{notice.textContent='Connect to the workstation to access examples.';}
  }
- form.onreset=()=>{editing=null;$('trainSave').textContent='Save example';notice.textContent='';};
- form.onsubmit=event=>{
+ form.onreset=()=>{setSources();editing=null;$('trainSave').textContent='Save example';notice.textContent='';};
+ form.onsubmit=async event=>{
   event.preventDefault();
   const q=question.value.trim(),a=answer.value;
   if(!q||!a.trim()||q.length>8000||a.length>24000){
    notice.textContent='Enter a question (up to 8,000 characters) and an answer (up to 24,000 characters).';return;
   }
-  const saved=update(entries=>{
+  const saved=await update(entries=>{
    const duplicate=entries.find(e=>normalize(e.question)===normalize(q)&&e.question!==editing);
    if(duplicate){notice.textContent='This question is already saved. Select it below to edit.';return false;}
    const index=entries.findIndex(e=>e.question===editing);
-   const item={question:q,answer:a};
+   const item={question:q,answer:a,sources};
    if(index<0)entries.unshift(item);else entries[index]=item;
   });
   if(saved&&correction&&normalize(q)===normalize(correction.question)){
@@ -112,13 +129,22 @@ function init(workspace){
   }
  };
  $('trainClose').onclick=()=>dialog.close();
- $('trainExport').onclick=()=>{
-  const lines=read().map(e=>JSON.stringify({messages:[{role:'user',content:e.question},{role:'assistant',content:e.answer}]}));
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'application/x-ndjson'}));
-  link.download='beemol-examples.jsonl';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+ $('trainExport').onclick=async()=>{
+  try{
+   await records.write('export');
+   notice.textContent='Saved training/private/beemol-examples.jsonl on the workstation.';
+  }catch(error){notice.textContent=error.message;}
  };
- document.getElementById('aiTrain').onclick=()=>show();
+ dialog.addEventListener('close',()=>{
+  form.reset();correction=null;$('trainList').replaceChildren();
+ });
+ document.getElementById('aiTrain').onclick=()=>{
+  $('trainTitle').textContent='Train BeeMolAI';
+  $('answerEditor').hidden=true;
+  $('serverTraining').hidden=false;
+  dialog.showModal();
+  jobs.refresh();
+ };
  return show;
 }
 window.BeeMolTraining={init,context,exact};

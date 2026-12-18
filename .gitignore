@@ -23,3 +23,9 @@ beemol-examples*.jsonl
 *.key
 *.p12
 *.pfx
+
+# Workstation-only datasets
+/training/
+/ai/training/
+beemol_worker.py
+beemol.sqlite3*

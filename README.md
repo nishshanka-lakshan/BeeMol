@@ -123,34 +123,48 @@ The launcher serves BeeMol at [127.0.0.1:8787](http://127.0.0.1:8787). This loop
 
 To use a separate local frontend, set `live_origin` in the private file to the exact scheme, loopback hostname and port from your own address bar, without a path. For example, a page at `http://localhost:6317/index.html` uses `http://localhost:6317`. The hostname and port must match exactly. Only enable a local origin you control. Start **BeeMolAI.app** or use `python3 ai/start_beemol.py --live-server`. The `BEEMOL_LIVE_ORIGIN` environment variable overrides the private setting in this mode. Restart the helper after changes. Leave the setting empty to use the integrated launcher.
 
+Before first login, upload the trusted standalone `beemol_worker.py` to `<project>/training/` on the workstation. Run `<project>/env/bin/python <project>/training/beemol_worker.py --check` there to verify the location. The SSH connection starts this worker automatically for chat storage and training controls.
+
 **Daily use**
 
-Choose **Chat → Log in via SSH**. Check the SSH username and host in the sidebar. When OpenSSH asks, enter your password or MFA response there and press Continue within two minutes. The response passes through the local page and helper to OpenSSH and is cleared from the field on submission. Only use a trusted local page. Decline any browser password-saving prompts. Host keys must already be verified and trusted in OpenSSH. Connect checks the forwarded service, starts it when unavailable, lists installed models and preloads the configured model. If several models are installed, selecting one loads it automatically. Model names come from Ollama. The application does not train models or run generated code.
+Choose **Chat → Log in via SSH**. Check the SSH username and host in the sidebar. When OpenSSH asks, enter your password or MFA response there and press Continue within two minutes. The response passes through the local page and helper to OpenSSH and is cleared from the field on submission. Only use a trusted local page. Decline any browser password-saving prompts. Host keys must already be verified and trusted in OpenSSH. The workstation worker checks Ollama, starts it when unavailable, lists installed models and preloads the configured model. If several models are installed, selecting one loads it automatically. Model names come from Ollama. Logging in does not start training.
 
-**Stop** interrupts the active generation by closing its upstream socket. Ollama manages idle model eviction using keep_alive. **Disconnect** closes the launcher's SSH process and leaves Ollama running. Closing a tab leaves the tunnel open. Ctrl+C in the launcher shuts down the local server and tunnel.
+**Stop** interrupts the active generation by closing its upstream socket. Ollama manages idle model eviction using keep_alive. **Disconnect** closes the launcher's SSH process and leaves Ollama running. Closing a tab leaves the SSH session open. Ctrl+C in the launcher shuts down the local server and SSH session.
 
-Chats, including computed evidence, are saved in browser local storage for the current origin. Use **Clear chats** or clear site data to delete them. Clearing browsing history alone may leave site data intact. The existing app still loads third-party browser libraries, so this is not an offline distribution.
+Chats and reviewed examples persist on the SSH workstation in `<project>/training/private/beemol.sqlite3`. The launcher starts the storage worker from `<project>/env/bin/python` on the existing SSH stream. Keep the remote project outside any source checkout. Each SSH account should use its own private project. The browser displays records in memory and requires the updated helper and an active connection for saving.
+
+Opening Chat with an authenticated SSH connection automatically transfers older BeeMolAI chats and examples from the current browser origin to the connected workstation. BeeMol reads back the saved records before removing matching browser entries. Conflicting records stay in the browser. Existing downloads remain under your control. **Clear chats** deletes workstation chats for that project across devices, leaving examples intact.
+
+**Research papers and training examples**
+
+1. For PDF import, run `~/beemolai/env/bin/python -m pip install 'pypdf>=7.4.1,<8'` on the workstation if needed. Adjust the project path for your installation.
+2. Open **Correct response → Upload PDFs**. Select a paper from the list. The chat selector also offers **All papers** and **General chat**. Reopen Correct response after a refresh to access your library.
+3. Ask a specific question with terms from the paper. Paper mode searches the extracted text for up to two matching passages, bypassing saved replies, prior turns and datasets. It sends those passages and the question to the SSH model. Expand **PDF excerpts** to compare the draft with the file and PDF page numbers. Page numbers start at the first PDF page, including cover pages. A retrieved passage may be unrelated to a claim. Verify equations and tables in the original.
+4. Choose **Review for training**, correct the draft and click **Save example**. Make the question self-contained and identify the paper if the answer depends on it. Saving adds a workstation example. **Export JSONL on server** produces a training snapshot. This does not change the model weights.
+
+PDFs must include selectable text. Scans require OCR. Limits are 24 MiB, 500 pages and 2.5 million extracted characters per document. BeeMol transfers each selected PDF over SSH. The worker retains extracted text and filenames under `<project>/training/private/papers/`, grouped by browser origin. It discards the raw PDF bytes. Removing a paper leaves excerpts saved in chats and examples. Re-upload papers indexed by earlier desktop versions to use them on the workstation.
 
 **Train BeeMolAI**
 
-Select **Train BeeMolAI** to save a question and a reviewed answer, or **Correct response** to edit an existing reply before saving it as an example. Select a saved question to revise it. Repeating the same question (ignoring case and whitespace) returns the saved answer directly, without running inference or analyzing new data. For different questions the browser matches keywords and includes at most one relevant example, subject to the model context limit. This does not update model weights.
+Open **Train BeeMolAI** to list available input and output files automatically. Select files from at least two independent calculations. **Start training** starts the job immediately, and **Stop training** requests cancellation. The latest progress and completion messages appear in this panel. Place calculation files in the workstation’s `training/project_data/` directory. **Set up training** installs the separate 1.5B checkpoint and environment on the workstation. A trained adapter does not change the active Ollama chat model.
 
-Examples live in local storage for the current browser and site, separately from chat history. **Clear chats** leaves examples intact. Delete examples individually in the training panel or use **Export JSONL** to keep a copy before clearing site data. Only save material you can share with the workstation.
+Select **Correct response** on a reply to edit it and save a reviewed example. Select a saved question to revise it. Repeating the same question (ignoring case and whitespace) returns the saved answer directly, without running inference or analyzing new data. For different questions the browser matches keywords and includes at most one relevant example, subject to the model context limit. This does not update model weights.
+
+**Export JSONL on server** writes the current reviewed examples to `<project>/training/private/beemol-examples.jsonl` on the workstation. Export again to replace the snapshot after edits or deletions. Only save material you can share with that workstation.
 
 **Data and performance**
 
-The gateway computes evidence from selected datasets locally and streams newline-delimited responses from Ollama. Only visible dataset summaries, recent chat, matching examples and questions go to the model. Geometry and orbital metadata are excluded by default. The prompt uses a conservative byte budget and may omit large fields or old turns. Inspect computed evidence and verify interpretations independently.
+The gateway computes evidence from selected datasets locally and streams newline-delimited responses from Ollama. In general chat, only visible dataset summaries, recent chat, matching examples and questions go to the model. Geometry and orbital metadata are excluded by default. The prompt uses a conservative byte budget and may omit large fields or old turns. Inspect computed evidence and verify interpretations independently.
 
-Edit `~/.config/beemol/local.json` and restart the launcher to tune the defaults in `ai/local.example.json`. The default tunnel maps local 127.0.0.1:11435 to remote 127.0.0.1:11434. The native /api/chat route supports streaming, timing and options. The equivalent OpenAI base is http://127.0.0.1:11435/v1. Defaults are qwen2.5-coder:7b, 4096 context tokens, 512 output tokens, temperature 0.2 and 15m keep-alive. Load and generation timeouts are in seconds (240 and 600). Parallelism applies when starting Ollama. The gateway accepts one operation at a time. Streaming displays output sooner. Reported tokens/s uses Ollama evaluation time and excludes loading.
+Edit `~/.config/beemol/local.json` and restart the launcher to tune the defaults in `ai/local.example.json`. Model requests stream over the authenticated SSH session. Defaults are qwen2.5-coder:7b, 4096 context tokens, 512 output tokens, temperature 0.2 and 15m keep-alive. Load and generation timeouts are in seconds (240 and 600). Parallelism applies when starting Ollama. The gateway accepts one operation at a time. Streaming displays output sooner. Reported tokens/s uses Ollama evaluation time and excludes loading.
 
 **Troubleshooting**
 
 - Test the configured host with `ssh beemol-server` (substitute your alias). Check VPN, DNS, jump host, username, SSH agent and terminal prompts. After a dropped connection choose Log in via SSH again.
-- For a port conflict change `port` in the private JSON and restart. The launcher never adopts an unknown listener. While connected, check `curl --noproxy '*' http://127.0.0.1:11435/api/tags` and `/api/ps` on the same host.
 - For startup errors check the remote project's `beemol-ollama.log`. The login shell loads the configured module if needed, activates ./env and uses env/models/ollama. Startup uses a lock and records the PID in beemol-ollama.pid. Existing services retain their environment. Verify a reused instance is loopback-only and serves the expected local weights.
 - If the model is missing choose an installed model. For slow generation lower num_predict or increase generation_timeout. GPU information uses nvidia-smi when available and loaded model VRAM from /api/ps. Check the remote GPU and competing jobs if inference stays on CPU.
 
-Run `python3 -m unittest discover -s ai/backend` with the geometry dependencies installed. The provider tests simulate SSH and use loopback HTTP fixtures.
+Run `python3 -m unittest discover -s ai/backend` with the geometry dependencies installed.
 
 ### Standalone gateway
 
@@ -168,7 +182,7 @@ The standalone gateway supports numerical analysis and geometry only.
 | `BEEMOL_HOST` | Backend bind address. Defaults to `127.0.0.1`; hosted deployments use `0.0.0.0`. |
 | `PORT` | Backend port. Defaults to `8787`. |
 
-Analysis uses the Python standard library. Molecular geometry generation additionally requires RDKit. Install `ai/backend/requirements.txt` for RDKit and `certifi`; Render uses this same requirements file.
+Analysis uses the Python standard library. Molecular geometry generation additionally requires RDKit. Run `python3 -m pip install certifi rdkit==2025.9.6` to match Render.
 
 ### Data and interpretation
 
@@ -211,8 +225,7 @@ BeeMol/
 │   ├── orbital-renderer.js            # Orbital controls, exports, and animation
 │   └── three-orbitals.js              # Three.js isosurface rendering
 ├── ai/
-│   ├── backend/server.py              # Python analysis gateway
-│   └── training/                      # Example data and preparation guidance
+│   └── backend/server.py              # Python analysis gateway
 ├── Start BeeMol.command               # macOS backend launcher
 └── render.yaml                        # Render deployment configuration
 ```

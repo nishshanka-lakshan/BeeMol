@@ -47,3 +47,21 @@ html[data-theme="light"] #aiTraining{background:white;color:#192d45}
 .ai-file code{font:14px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .ai-file .bm-string{color:#91dda0}.ai-file .bm-number{color:#ffb37a}
 .ai-file .bm-keyword{color:#c7a8ff}.ai-file .bm-comment{color:#a9b5c7}
+#paperPanel:not(:empty){padding:14px 0 4px;border-bottom:1px solid #8194ae66}
+#paperList>div{display:flex;gap:6px;margin:6px 0;align-items:center}
+#paperList button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}
+#paperMode{max-width:min(320px,100%);padding:7px;border:1px solid #8096aa88;background:inherit;color:inherit;border-radius:8px}
+#reviewSources,.ai-message details{font-size:13px;overflow-wrap:anywhere;color:inherit}
+#reviewSources summary,.ai-message summary{cursor:pointer}
+#reviewSources{max-height:180px;overflow:auto}
+#serverTraining label{display:flex;align-items:center;gap:10px;padding:10px;cursor:pointer;overflow-wrap:anywhere;border-bottom:1px solid #7890a833}
+#serverTraining label:has(:checked){background:#2ab08c18}
+#serverTraining input{width:16px;height:16px;flex:none;margin:0;accent-color:#10775f}
+#jobItems{max-height:40dvh;overflow:auto}
+#jobItems p{opacity:.8;overflow-wrap:anywhere}
+#serverTraining .job-actions{display:flex;gap:10px}
+#serverTraining .job-actions button{flex:1;padding:10px}
+#aiTraining #jobStart{background:#10775f;color:white}
+#jobState{padding:12px;border-radius:8px;background:#699beb21;font-weight:600}
+#jobState[data-state="Complete"]{background:#33b68a24;border-left:3px solid #28a678}
+#jobState:is([data-state="Failed"],[data-state="Interrupted"]){background:#e1864926;border-left:3px solid #dc854c}

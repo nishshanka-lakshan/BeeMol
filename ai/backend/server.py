@@ -78,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header('Access-Control-Allow-Origin',self.headers.get('Origin','http://localhost:8000'))
         self.send_header('Access-Control-Allow-Methods','POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers','Content-Type')
+        self.send_header('Access-Control-Allow-Headers','Content-Type, X-Paper-Name')
         self.end_headers()
     def do_POST(self):
         if self.path not in ('/api/analyze', '/api/geometry'): return self.reply(404,{'error':'Not found'})

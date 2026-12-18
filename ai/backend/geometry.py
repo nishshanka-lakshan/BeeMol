@@ -9,7 +9,7 @@ def optimize_geometry(data):
         from rdkit import Chem
         from rdkit.Chem import AllChem
     except ImportError as exc:
-        raise RuntimeError('Geometry tools need RDKit. Install ai/backend/requirements.txt and restart the backend.') from exc
+        raise RuntimeError('Geometry tools need RDKit. Install RDKit and restart the backend.') from exc
     source = data.get('structure', '')
     fmt = data.get('format', 'smiles')
     if not isinstance(source, str) or not source.strip() or len(source) > 100000:

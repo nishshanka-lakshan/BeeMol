@@ -1,4 +1,4 @@
-/* Dedicated BeeMol chat workspace. Chat history is local to this browser origin. */
+/* Dedicated BeeMol chat workspace. Records persist only on the workstation. */
 (function(){
 'use strict';
 function init(){
@@ -14,44 +14,46 @@ function init(){
  <select id="aiModel" aria-label="Installed model"></select></div>
 </aside>
  <div class="ai-main"><header class="ai-header"><div><strong>BeeMol research assistant</strong><small id="aiState">Connect your model for AI explanations</small></div>
-</header>
+<select id="paperMode" aria-label="Paper for chat" hidden></select></header>
  <div id="aiMessages" role="log" aria-label="Chat messages" aria-live="polite"></div>
- <form id="aiComposer"><label class="ai-sr" for="aiQuestion">Message BeeMolAI</label><textarea id="aiQuestion" rows="3" placeholder="Ask about your molecular data or calculation results…"></textarea><div class="ai-actions"><button id="aiTrain" type="button">Train BeeMolAI</button><button id="aiCancel" type="button" disabled>Stop</button><button id="aiExport" type="button">Download chat</button><button id="aiSend" type="submit">Send ↑</button></div><p id="aiError" role="status"></p></form></div>`;
+ <form id="aiComposer"><label class="ai-sr" for="aiQuestion">Message BeeMolAI</label><textarea id="aiQuestion" rows="3" placeholder="Ask about your molecular data or calculation results…"></textarea><div class="ai-actions"><button id="aiTrain" type="button">Train BeeMolAI</button><button id="aiCancel" type="button" disabled>Stop</button><button id="aiSend" type="submit">Send ↑</button></div><p id="aiError" role="status"></p></form></div>`;
  document.body.append(workspace);
  const teach=window.BeeMolTraining.init(workspace);
  let chats=[],current=null,busy=false,controller=null;
- const prefix='beemol.chat.v1.';
- function saveChat(chat){
+ const records=window.BeeMolRecords;
+ let store=null,opening=false;
+ async function saveChat(chat){
   if(!chat?.messages.length)return;
-  try{localStorage.setItem(prefix+chat.id,JSON.stringify(chat));}
-  catch{$('aiError').textContent='Browser storage unavailable or full. Download this chat to keep it.';}
+  try{await records.write('save',{chats:[chat]});}
+  catch(error){$('aiError').textContent='Chat not saved. '+error.message;}
  }
- function restoreChats(){
+ function restoreChats(items){
+  chats=items;current=chats[0];
+  if(current)render();else newChat();
+ }
+ async function syncStore(id){
+  if(opening||busy||store===id)return;
+  store=id;records.reset();
+  $('aiQuestion').value='';
+  if($('aiTraining').open)$('aiTraining').close();
+  restoreChats([]);
+  if(!id)return;
+  opening=true;
   try{
-   for(const key of Object.keys(localStorage).filter(k=>k.startsWith(prefix)).sort().reverse()){
-    const chat=JSON.parse(localStorage.getItem(key));
-    if(chat&&key===prefix+chat.id&&Array.isArray(chat.messages))chats.push(chat);
+   let chats=await records.open(id);
+   if(records.legacyKeys().length){
+    try{chats=await records.migrate();}
+    catch(error){$('aiError').textContent='Browser transfer incomplete. '+error.message;}
    }
-  }catch{$('aiError').textContent='Some saved chats could not be read.';}
-  if(chats.length){current=chats[0];render();}else newChat();
+   restoreChats(chats);
+  }catch(error){$('aiError').textContent=error.message;}
+  finally{opening=false;}
  }
- $('aiClear').onclick=()=>{
-  if(busy||!confirm('Delete all BeeMolAI chats saved for this site in this browser?'))return;
-  try{
-   for(const key of Object.keys(localStorage))if(key.startsWith(prefix))localStorage.removeItem(key);
-  }catch{$('aiError').textContent='Could not clear browser storage.';return;}
-  chats=[];current=null;newChat();
+ $('aiClear').onclick=async()=>{
+  if(busy||!confirm('Delete all saved chats on this workstation? Training examples will remain.'))return;
+  try{await records.write('clear');restoreChats([]);}
+  catch(error){$('aiError').textContent=error.message;}
  };
- window.addEventListener('storage',event=>{
-  if(event.newValue!==null||(event.key!==null&&!event.key.startsWith(prefix)))return;
-  chats=chats.filter(chat=>event.key!==null&&prefix+chat.id!==event.key);
-  if(!chats.includes(current)){
-   controller?.abort();
-   current=chats[0];
-   if(!current&&!busy)newChat();
-   else if(current)render();
-  }
- });
  function newChat(){if(busy)return;current={id:Date.now()+'-'+Math.random(),title:'New chat',messages:[]};chats.unshift(current);render();}
  function render(){
   $('aiClear').disabled=busy||!chats.some(chat=>chat.messages.length);
@@ -62,16 +64,17 @@ function init(){
   for(const [index,m] of current.messages.entries()){const row=document.createElement('article');row.className='ai-message '+m.role;const title=document.createElement('strong');title.textContent=m.role==='user'?'You':m.saved?'BeeMolAI · Saved answer':'BeeMolAI';const text=document.createElement('div');text.className='ai-message-text';if(m.role==='assistant'&&!m.failed)window.BeeMolCode.render(text,m.content);
    else text.textContent=m.content;
    row.append(title,text);
+   if(m.sources?.length)row.append(window.BeeMolPapers.sources(m.sources));
    const prior=current.messages[index-1];
    if(!busy&&m.role==='assistant'&&!m.failed&&prior?.role==='user'){
     const correct=document.createElement('button');
-    correct.textContent='Correct response';
+    correct.textContent=m.sources?.length?'Review for training':'Correct response';
     correct.className='ai-correct';
     correct.onclick=()=>teach(prior.content,m.content,answer=>{
      m.content=answer;m.saved=true;
      delete m.evidence;delete m.model;
      saveChat(current);render();
-    });
+    },m.sources);
     row.append(correct);
    }
    $('aiMessages').append(row);
@@ -130,11 +133,13 @@ function init(){
   await refresh();
  };
  secret.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('aiAnswer').click();}};
- window.addEventListener('pagehide',()=>{secret.value='';if(busy&&current)saveChat(current);});
+ window.addEventListener('pagehide',()=>{secret.value='';});
  function controls(){
+  $('aiTrain').disabled=busy||opening||!records.ready();
+  $('paperMode').disabled=busy;
   promptUI();
   const ready=status.connected && ['Connected','Error'].includes(status.state);
-  $('aiSend').disabled=busy||!ready||pending||!status.verified||model.value!==status.verified;
+  $('aiSend').disabled=busy||opening||!records.ready()||!ready||pending||!status.verified||model.value!==status.verified;
   $('aiConnect').disabled=busy||pending||status.state==='Connected';
   $('aiDisconnect').disabled=!pending&&!status.connected;
   model.hidden=!ready||status.models.length<2&&status.models.includes(status.model);
@@ -154,6 +159,8 @@ function init(){
  async function refresh(){
   try{
    status=await control('status');
+   await syncStore(status.store||null);
+   if(status.connected&&status.verified&&!status.store)$('aiError').textContent='Restart the updated BeeMolAI helper for workstation storage.';
    const names=status.models.includes(status.model)?status.models:[status.model,...status.models];
    if(JSON.stringify(names)!==JSON.stringify([...model.options].map(o=>o.value))){
     const value=model.value||status.model;
@@ -161,7 +168,7 @@ function init(){
     if(names.includes(value))model.value=value;
    }
    if(!pending)model.value=status.model;
-  }catch{status={state:liveServer?'Open BeeMolAI.app and check live_origin in your private settings.':'Connection lost'};}
+  }catch{await syncStore(null);status={state:liveServer?'Open BeeMolAI.app and check live_origin in your private settings.':'Connection lost'};}
   controls();
  }
  for(const action of ['Connect','Disconnect','Load']){
@@ -193,6 +200,7 @@ function init(){
     for(const line of lines){
      const event=JSON.parse(line);
      if(event.error)throw Error(event.error);
+     if(event.sources)reply.sources=event.sources;
      if(event.evidence)reply.evidence=event.evidence;
      if(event.message?.content){
       reply.content+=event.message.content;
@@ -212,7 +220,6 @@ function init(){
   controller?.abort();
   control('cancel',{id:requestId}).catch(()=>{});
  };
- $('aiExport').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='beemol-chat.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  $('aiQuestion').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('aiComposer').requestSubmit();}};
  $('aiComposer').onsubmit=async e=>{
  e.preventDefault();if(busy||$('aiSend').disabled)return;const question=$('aiQuestion').value.trim();if(!question)return;
@@ -220,7 +227,8 @@ function init(){
  try{
   const history=chat.messages.filter(m=>!m.failed).map(m=>({role:m.role,content:m.content})).slice(-8);
   chat.messages.push({role:'user',content:question});if(chat.title==='New chat')chat.title=question.slice(0,44);$('aiQuestion').value='';
-  const saved=window.BeeMolTraining.exact(question);
+  const paper=$('paperMode').value;
+  const saved=paper?undefined:window.BeeMolTraining.exact(question);
   if(saved!==undefined){
    chat.messages.push({role:'assistant',content:saved,saved:true});
    $('aiError').textContent='';
@@ -228,19 +236,19 @@ function init(){
    speed='';
    return;
   }
-  const datasets=window.BeeMolAnalysis?.getDatasets?.().filter(d=>d.visible)||[];
+  const datasets=paper?[]:window.BeeMolAnalysis?.getDatasets?.().filter(d=>d.visible)||[];
   busy=true;controller=new AbortController();controls();
   requestId=crypto.randomUUID();speed='';
-  timer=setTimeout(()=>$('aiCancel').click(),(status.timeout+15)*1000);$('aiSend').disabled=true;$('aiNew').disabled=true;$('aiCancel').disabled=false;$('aiError').textContent='';$('aiState').textContent='Analyzing…';saveChat(chat);render();
+  timer=setTimeout(()=>$('aiCancel').click(),(status.timeout+15)*1000);$('aiSend').disabled=true;$('aiNew').disabled=true;$('aiCancel').disabled=false;$('aiError').textContent='';$('aiState').textContent='Analyzing…';await saveChat(chat);render();
    $('aiState').textContent='Generating response';
    const response=await fetch(gateway+'/api/analyze',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({provider:'beemolai',model:model.value,id:requestId,question,datasets,history,context:window.BeeMolTraining.context(question)}),signal:controller.signal});
+    body:JSON.stringify({provider:'beemolai',model:model.value,id:requestId,question,paper,datasets,history:paper?[]:history,context:paper?{}:window.BeeMolTraining.context(question)}),signal:controller.signal});
    if(!response.ok)throw Error((await response.json()).error);
    await stream(response,chat);
  }catch(error){const message=error.name==='AbortError'?'Generation stopped or timed out.':error.message;chat.messages.push({role:'assistant',content:message,failed:true});$('aiError').textContent=message;$('aiState').textContent='Request did not complete';}
- finally{clearTimeout(timer);busy=false;if(chats.includes(chat))saveChat(chat);if(!current)newChat();$('aiSend').disabled=false;$('aiNew').disabled=false;$('aiCancel').disabled=true;render();controls();refresh();}
+ finally{clearTimeout(timer);if(chats.includes(chat))await saveChat(chat);busy=false;if(!current)newChat();$('aiSend').disabled=false;$('aiNew').disabled=false;$('aiCancel').disabled=true;render();controls();refresh();}
  };
- restoreChats();controls();window.BeeMolAI={open,close};
+ restoreChats([]);controls();window.BeeMolAI={open,close};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

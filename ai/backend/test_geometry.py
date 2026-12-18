@@ -14,7 +14,7 @@ try:
 except ImportError:
     Chem = None
 
-@unittest.skipIf(Chem is None, 'Install requirements.txt to test geometry with RDKit')
+@unittest.skipIf(Chem is None, 'Install RDKit to test geometry')
 class GeometryTests(unittest.TestCase):
     def test_ethanol_adds_hydrogens_and_relaxes(self):
         r = optimize_geometry({'structure': 'CCO'})
